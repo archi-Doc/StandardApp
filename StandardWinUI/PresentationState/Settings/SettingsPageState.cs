@@ -24,7 +24,7 @@ public partial class SettingsPageState : ObservableObject, IState
 
     private void SetLanguageText()
     {
-        if (LanguageList.LanguageToIdentifier.TryGetValue(this.settings.Culture, out var identifier))
+        if (LanguageList.TryGetIdentifier(this.settings.Culture, out var identifier))
         {
             this.LanguageText = HashedString.GetOrEmpty(identifier);
         }

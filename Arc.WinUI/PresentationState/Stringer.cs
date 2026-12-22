@@ -44,7 +44,7 @@ public static class Stringer
             {
                 nextNode = node.Next;
 
-                if (node.Value.TargetObject?.Target is not { } target)
+                if (node.Value.TargetObject.Target is not { } target)
                 {// Garbage collected.
                     stringerObjects.Remove(node);
                     node = nextNode;
@@ -62,26 +62,25 @@ public static class Stringer
                    }
                }*/
 
-                var st = HashedString.GetOrIdentifier(node.Value.Key);
-                if (target is TextBlock textBlock)
-                {// TextBlock
-                    textBlock.Text = st;
-                }
-                else if (target is MenuFlyoutItem menuFlyoutItem)
-                {
-                    menuFlyoutItem.Text = st;
-                }
-                else if (target is NavigationViewItem navigationViewItem)
-                {
-                    navigationViewItem.Content = st;
-                }
-                else if (target is StringerBindingSource stringerBindingSource)
+                if (target is StringerBindingSource stringerBindingSource)
                 { // StringerBindingSource
                     stringerBindingSource.NotifyLanguageChanged();
                 }
-                else if (target is Button button)
+                else
                 {
-                    button.Content = st;
+                    var st = HashedString.GetOrIdentifier(node.Value.Key);
+                    if (target is TextBlock textBlock)
+                    {// TextBlock
+                        textBlock.Text = st;
+                    }
+                    else if (target is MenuFlyoutItem menuFlyoutItem)
+                    {
+                        menuFlyoutItem.Text = st;
+                    }
+                    else if (target is ContentControl contentControl and (NavigationViewItem or Button))
+                    {
+                        contentControl.Content = st;
+                    }
                 }
 
                 node = nextNode;

@@ -4,7 +4,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using Application;
 using Arc.WinAPI;
 using Arc.WPF;
 using Tinyhand;
@@ -24,7 +23,7 @@ public partial class AppSettings
     public DipWindowPlacement WindowPlacement { get; set; } = new();
 
     [Key(2)]
-    public string Culture { get; set; } = AppConst.DefaultCulture; // Default culture
+    public string Culture { get; set; } = string.Empty; // Empty: selected from the OS culture at startup.
 
     [Key(3)]
     public double DisplayScaling { get; set; } = 1.0d; // Display Scaling

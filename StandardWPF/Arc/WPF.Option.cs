@@ -29,10 +29,7 @@ public partial class BrushOption : BindableBase
 
     public BrushOption(Color initialColor)
     {
-        if (this.Brush == null)
-        {
-            this.Brush = new SolidColorBrush(initialColor);
-        }
+        this.brush = new SolidColorBrush(initialColor);
     }
 
     [IgnoreMember]

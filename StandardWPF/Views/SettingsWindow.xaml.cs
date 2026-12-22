@@ -52,7 +52,7 @@ public partial class SettingsWindow : Window
 
     private IMainViewService ViewService => App.Resolve<IMainViewService>(); // To avoid a circular dependency, get an instance when necessary.
 
-    public SettingsWindow(IMainViewService viewService)
+    public SettingsWindow()
     {
         this.InitializeComponent();
     }
@@ -83,38 +83,20 @@ public partial class SettingsWindow : Window
 Copyright (c) 2020 archi-Doc
 Released under the MIT license
 ");
-        var mit_license = "https://opensource.org/licenses/MIT";
-
-        var hl = new Hyperlink() { NavigateUri = new Uri(mit_license) };
-        hl.Inlines.Add(mit_license);
-        hl.RequestNavigate += (s, e) =>
-        {
-            try
-            {
-                App.OpenBrowser(e.Uri.ToString());
-            }
-            catch
-            {
-            }
-        };
-        this.information_text.Inlines.Add(hl);
+        this.information_text.Inlines.Add(App.CreateHyperlink("https://opensource.org/licenses/MIT"));
         this.information_text.Inlines.Add("\r\n\r\n    ");
 
-        var h = new Hyperlink[3];
-        h[0] = new Hyperlink() { Command = this.ShowLicenseCommand, CommandParameter = "license.dryioc" };
-        h[0].Inlines.Add("DryIoc");
-        h[1] = new Hyperlink() { Command = this.ShowLicenseCommand, CommandParameter = "license.prism" };
-        h[1].Inlines.Add("Prism Library");
-        h[2] = new Hyperlink() { Command = this.ShowLicenseCommand, CommandParameter = "license.messagepack" };
-        h[2].Inlines.Add("MessagePack for C#");
-
-        foreach (var x in h)
-        {
-            this.information_text.Inlines.Add(x);
-            this.information_text.Inlines.Add("\r\n    ");
-        }
+        this.AddLicense("DryIoc", "license.dryioc");
+        this.AddLicense("Prism Library", "license.prism");
+        this.AddLicense("MessagePack for C#", "license.messagepack");
 
         this.information_text.Inlines.Add("STAR program");
+    }
+
+    private void AddLicense(string title, string key)
+    {
+        this.information_text.Inlines.Add(new Hyperlink(new Run(title)) { Command = this.ShowLicenseCommand, CommandParameter = key });
+        this.information_text.Inlines.Add("\r\n    ");
     }
 
     /// <summary>
@@ -155,9 +137,5 @@ Released under the MIT license
     private void SettingsButtonFolder(object sender, RoutedEventArgs e)
     {
         this.ViewService.HandleMessage(MessageId.DataFolder);
-    }
-
-    private void Window_KeyDown(object sender, KeyEventArgs e)
-    {
     }
 }

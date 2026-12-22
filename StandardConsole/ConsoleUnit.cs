@@ -111,11 +111,6 @@ public class ConsoleUnit : UnitBase, IUnitPreparable, IUnitExecutable
 
     private class ExampleLogFilter : ILogFilter
     {
-        public ExampleLogFilter(ConsoleUnit consoleUnit)
-        {
-            this.consoleUnit = consoleUnit;
-        }
-
         public LogWriter? Filter(LogFilterContext context)
         {// Log source/Event id/LogLevel -> Filter() -> ILog
             if (context.LogSourceType == typeof(TestCommand))
@@ -133,8 +128,6 @@ public class ConsoleUnit : UnitBase, IUnitPreparable, IUnitExecutable
 
             return context.OriginalWriter;
         }
-
-        private ConsoleUnit consoleUnit;
     }
 
     public ConsoleUnit(UnitContext context, ILogger<ConsoleUnit> logger, UnitOptions options)

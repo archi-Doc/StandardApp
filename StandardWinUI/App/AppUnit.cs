@@ -149,11 +149,6 @@ public class AppUnit : UnitBase, IUnitPreparable, IUnitExecutable
 
     private class ExampleLogFilter : ILogFilter
     {
-        public ExampleLogFilter(AppUnit appUnit)
-        {
-            this.appUnit = appUnit;
-        }
-
         public LogWriter? Filter(LogFilterContext context)
         {// Log source/Event id/LogLevel -> Filter() -> ILog
             if (context.LogSourceType == typeof(StandardApp))
@@ -171,8 +166,6 @@ public class AppUnit : UnitBase, IUnitPreparable, IUnitExecutable
 
             return context.OriginalWriter;
         }
-
-        private AppUnit appUnit;
     }
 
     public AppUnit(UnitContext context, ILogger<AppUnit> logger, UnitOptions options)

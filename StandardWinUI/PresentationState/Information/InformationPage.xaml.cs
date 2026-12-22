@@ -2,7 +2,6 @@
 
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
-using StandardWinUI.PresentationState;
 
 namespace StandardWinUI.PresentationState;
 

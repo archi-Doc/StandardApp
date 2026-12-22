@@ -55,14 +55,7 @@ public partial class AdvancedPageState : ObservableObject, IState
     [RelayCommand]
     private void Multiply()
     { // this.app.UIDispatcherQueue.TryEnqueue(() => { });
-        if (int.TryParse(this.SourceText, out int value))
-        {
-            this.DestinationText = (value * 3L).ToString();
-        }
-        else
-        {
-            this.DestinationText = string.Empty;
-        }
+        this.DestinationText = int.TryParse(this.SourceText, out var value) ? (value * 3L).ToString() : string.Empty;
 
         this.CanExit = !this.CanExit;
     }

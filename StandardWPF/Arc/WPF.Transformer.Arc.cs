@@ -134,9 +134,9 @@ public class Transformer
             this.ScaleY = scaleY;
         }
 
-        if (packetList.Count > 0)
+        foreach (var packet in packetList)
         {
-            this.ProcessPacket(packetList);
+            this.ProcessPacket(packet);
         }
     }
 
@@ -182,28 +182,11 @@ public class Transformer
 
     public void AdjustWindowPosition(Window window)
     {
-        if (UIDispatcher == null)
-        {
-            throw ThrowInvalidUIDispatcher();
-        }
-
-        if (UIDispatcher.CheckAccess())
-        {
-            this.AdjustWindowPosition(window, null);
-        }
-        else
-        {
-            UIDispatcher.InvokeAsync(() => this.AdjustWindowPosition(window, null));
-        }
+        ExecuteOrEnqueueOnUI(() => this.AdjustWindowPosition(window, null));
     }
 
     public void AdjustScale(Window window, bool adjustPosition)
     {
-        if (UIDispatcher == null)
-        {
-            throw ThrowInvalidUIDispatcher();
-        }
-
         TransformerPacket? packet = null;
         lock (this.objectList)
         { // Get TransformerObject from objectList.
@@ -216,18 +199,28 @@ public class Transformer
 
         if (packet != null)
         {
-            if (UIDispatcher.CheckAccess())
-            {
-                this.AdjustScale(packet, adjustPosition);
-            }
-            else
-            {
-                UIDispatcher.InvokeAsync(() => this.AdjustScale(packet, adjustPosition));
-            }
+            ExecuteOrEnqueueOnUI(() => this.AdjustScale(packet, adjustPosition));
         }
     }
 
     private static Exception ThrowInvalidUIDispatcher() => new InvalidOperationException("Set valid UIDispatcher.");
+
+    private static void ExecuteOrEnqueueOnUI(Action action)
+    {
+        if (UIDispatcher == null)
+        {
+            throw ThrowInvalidUIDispatcher();
+        }
+
+        if (UIDispatcher.CheckAccess())
+        {
+            action();
+        }
+        else
+        {
+            UIDispatcher.InvokeAsync(action);
+        }
+    }
 
     private TransformerObject? SearchTransformObject(Window window)
     { // lock (this.objectList) required.
@@ -404,53 +397,8 @@ public class Transformer
         return false;
     }
 
-    private void ProcessPacket(TransformerPacket? packet)
-    {
-        if (packet == null)
-        {
-            return;
-        }
-
-        if (UIDispatcher == null)
-        {
-            throw ThrowInvalidUIDispatcher();
-        }
-
-        if (UIDispatcher.CheckAccess())
-        {
-            this.ProcessPacket_Do(packet);
-        }
-        else
-        {
-            UIDispatcher.InvokeAsync(() => this.ProcessPacket_Do(packet));
-        }
-    }
-
-    private void ProcessPacket(List<TransformerPacket> packetList)
-    {
-        if (UIDispatcher == null)
-        {
-            throw ThrowInvalidUIDispatcher();
-        }
-
-        if (UIDispatcher.CheckAccess())
-        {
-            foreach (var x in packetList)
-            {
-                this.ProcessPacket_Do(x);
-            }
-        }
-        else
-        {
-            UIDispatcher.InvokeAsync(() =>
-                {
-                    foreach (var x in packetList)
-                    {
-                        this.ProcessPacket_Do(x);
-                    }
-                });
-        }
-    }
+    private void ProcessPacket(TransformerPacket packet)
+        => ExecuteOrEnqueueOnUI(() => this.ProcessPacket_Do(packet));
 
     private bool GetMonitorWorkareaAndDpi(Window window, out RECT workarea, out uint dpiX, out uint dpiY)
     {

@@ -38,11 +38,7 @@ public partial class BrushOption : ObservableObject
 
         set
         {
-            if (!global::System.Collections.Generic.EqualityComparer<SolidColorBrush>.Default.Equals(this.brush, value))
-            {
-                this.brush = value;
-                this.OnPropertyChanged(nameof(BrushOption.Brush));
-            }
+            this.SetProperty(ref this.brush, value);
         }
     }
 

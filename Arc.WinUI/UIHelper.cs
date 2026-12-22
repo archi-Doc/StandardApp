@@ -29,7 +29,7 @@ public static class UIHelper
     {
         var titleText = titleHash == 0 ? string.Empty : HashedString.Get(titleHash);
         var contentText = contentHash == 0 ? string.Empty : HashedString.Get(contentHash);
-        var primaryText = primaryButtonHash == 0 ? WindowExtensions.OkText : primaryButtonHash == 1 ? WindowExtensions.OkText : HashedString.GetOrAlternative(primaryButtonHash, WindowExtensions.OkText);
+        var primaryText = primaryButtonHash <= 1 ? WindowExtensions.OkText : HashedString.GetOrAlternative(primaryButtonHash, WindowExtensions.OkText);
         var cancelText = cancelButtonHash == 0 ? default : cancelButtonHash == 1 ? WindowExtensions.CancelText : HashedString.GetOrAlternative(cancelButtonHash, WindowExtensions.CancelText);
         var secondaryText = secondaryButtonHash == 0 ? default : HashedString.Get(secondaryButtonHash);
 

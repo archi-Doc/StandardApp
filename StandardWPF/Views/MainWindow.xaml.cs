@@ -1,7 +1,6 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
 using System;
-using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -63,7 +62,7 @@ public partial class MainWindow : Window, IMainViewService
     { // Multi-thread safe, may be called from non-UI thread/context. App.UIDispatcher.InvokeAsync()
         App.ExecuteOrEnqueueOnUI(() =>
         {
-            var result = MessageBox.Show(message.Notification);
+            MessageBox.Show(message.Notification);
         });
     }
 
@@ -73,15 +72,7 @@ public partial class MainWindow : Window, IMainViewService
         { // UI thread.
             if (id == MessageId.SwitchCulture)
             { // Switch culture.
-                if (App.Settings.Culture == "ja")
-                {
-                    App.Settings.Culture = "en";
-                }
-                else
-                {
-                    App.Settings.Culture = "ja";
-                }
-
+                App.Settings.Culture = App.Settings.Culture == "ja" ? "en" : "ja";
                 HashedString.TrySetCurrentCulture(App.Settings.Culture);
                 Arc.WPF.Stringer.Refresh();
             }
@@ -106,25 +97,12 @@ public partial class MainWindow : Window, IMainViewService
             }
             else if (id == MessageId.Information)
             {
-                var mit_license = "https://opensource.org/licenses/MIT";
                 var dlg = new Arc.WPF.MessageDialog(this);
                 dlg.TextBlock.Inlines.Add(
 @"Copyright (c) 2021 archi-Doc
 Released under the MIT license
 ");
-                var h = new Hyperlink() { NavigateUri = new Uri(mit_license) };
-                h.Inlines.Add(mit_license);
-                h.RequestNavigate += (s, e) =>
-                {
-                    try
-                    {
-                        App.OpenBrowser(e.Uri.ToString());
-                    }
-                    catch
-                    {
-                    }
-                };
-                dlg.TextBlock.Inlines.Add(h);
+                dlg.TextBlock.Inlines.Add(App.CreateHyperlink("https://opensource.org/licenses/MIT"));
                 dlg.ShowDialog();
             }
             else if (id == MessageId.Settings)
@@ -162,7 +140,7 @@ Released under the MIT license
 
     public void ShowCustomDialog(DialogParameters parameters)
     { // Multi-thread safe, may be called from non-UI thread/context. App.UIDispatcher.InvokeAsync()
-        var d = App.UIDispatcher.InvokeAsync<MessageBoxResult>(() =>
+        App.UIDispatcher.Invoke(() =>
         {
             var dlg = new Arc.WPF.MessageDialog(this);
 
@@ -183,38 +161,23 @@ Released under the MIT license
 
             dlg.ShowDialog();
 
-            MessageBoxResult result = dlg.Result;
-            return result;
-        });
-
-        var d2 = App.UIDispatcher.InvokeAsync<MessageBoxResult>(() =>
-        {
-            var dlg = new Arc.WPF.MessageDialog(this, parameters);
-
+            dlg = new Arc.WPF.MessageDialog(this, parameters);
             dlg.ShowDialog();
-            return dlg.Result;
         });
-
-        d.Wait();
-
-        return;
     }
 
-    public async Task<MessageBoxResult> ShowCrossChannelDialogAsync(DialogParameters parameters)
-    { // Multi-thread safe, may be called from non-UI thread/context. App.UIDispatcher.InvokeAsync()
-        var dlg = new Arc.WPF.MessageDialog(this, parameters);
-        var result = await dlg.ShowDialogAsync();
-        return result;
-    }
+    public Task<MessageBoxResult> ShowCrossChannelDialogAsync(DialogParameters parameters)
+        => this.ShowDialogAsync(parameters); // Multi-thread safe, may be called from non-UI thread/context. App.UIDispatcher.InvokeAsync()
 
     private void Window_SourceInitialized(object sender, EventArgs e)
     {
-        if (!App.Settings.HasLoadError)
+        if (!App.Settings.HasLoadError &&
+            App.Settings.WindowPlacement.NormalPosition is { Width: > 0, Height: > 0 })
         { // Change the UI before this code. The window will be displayed shortly.
             nint hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
             Arc.WinAPI.NativeMethods.GetMonitorDpi(hwnd, out var dpiX, out var dpiY);
             WINDOWPLACEMENT wp = App.Settings.WindowPlacement.ToWindowPlacementWithPhysicalPosition(dpiX, dpiY);
-            wp.length = System.Runtime.InteropServices.Marshal.SizeOf(typeof(WINDOWPLACEMENT));
+            wp.length = System.Runtime.InteropServices.Marshal.SizeOf<WINDOWPLACEMENT>();
             wp.flags = 0;
             wp.showCmd = wp.showCmd == SW.SHOWMINIMIZED ? SW.SHOWNORMAL : wp.showCmd;
             Arc.WinAPI.NativeMethods.SetWindowPlacement(hwnd, ref wp);
@@ -224,7 +187,7 @@ Released under the MIT license
 
     private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
     {
-        if (App.IsSessionEnding == false)
+        if (!App.IsSessionEnding)
         {
             var dlg = new Arc.WPF.MessageDialog(this);
             dlg.Message = HashedString.Get("Dialog.Exit");
@@ -234,8 +197,8 @@ Released under the MIT license
             this.closingWindow = dlg;
             dlg.ShowDialog();
             this.closingWindow = null;
-            if (dlg.Result == MessageBoxResult.No)
-            {
+            if (dlg.Result != MessageBoxResult.Yes && !App.IsSessionEnding)
+            {// Exit only if confirmed, or if an exit without confirmation was requested while the dialog was open.
                 e.Cancel = true; // cancel
                 return;
             }
@@ -264,30 +227,23 @@ Released under the MIT license
         {
             this.vm.TestItems.ObservableChain.Move(oldIndex, newIndex);
         }
-
-        return;
     }
 
     private void ListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        foreach (var item in e.RemovedItems.Cast<TestItem>())
+        foreach (TestItem item in e.RemovedItems)
         {
             item.SelectionState = 0;
         }
 
-        foreach (var item in e.AddedItems.Cast<TestItem>())
+        foreach (TestItem item in e.AddedItems)
         {
             item.SelectionState = 1;
         }
 
-        var listView = sender as ListView;
-        if (listView != null)
+        if (sender is ListView { SelectedItem: TestItem selectedItem })
         {
-            var item = listView.SelectedItem as TestItem;
-            if (item != null)
-            {
-                item.SelectionState = 2; // selected+focus
-            }
+            selectedItem.SelectionState = 2; // selected+focus
         }
     }
 }

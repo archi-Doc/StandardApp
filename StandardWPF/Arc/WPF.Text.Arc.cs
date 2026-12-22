@@ -4,7 +4,6 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
-using System.Linq;
 using System.Windows;
 using System.Windows.Data;
 using System.Windows.Markup;
@@ -110,6 +109,8 @@ public class StringerBindingExtension : MarkupExtension
 /// </summary>
 public class StringerBindingSource : INotifyPropertyChanged
 {
+    private static readonly PropertyChangedEventArgs ValueChangedEventArgs = new(nameof(Value));
+
     private string key;
 
     public StringerBindingSource(string key)
@@ -127,7 +128,7 @@ public class StringerBindingSource : INotifyPropertyChanged
     /// </summary>
     public void NotifyCultureChanged()
     {
-        this.PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Value"));
+        this.PropertyChanged?.Invoke(this, ValueChangedEventArgs);
     }
 }
 
@@ -218,19 +219,7 @@ public class FormatExtension : MarkupExtension
 
             try
             {
-                switch (values.Length)
-                {
-                    case 1:
-                        return format;
-                    case 2:
-                        return string.Format(culture, format, values[1]);
-                    case 3:
-                        return string.Format(culture, format, values[1], values[2]);
-                    case 4:
-                        return string.Format(culture, format, values[1], values[2], values[3]);
-                    default:
-                        return string.Format(culture, format, values.Skip(1).ToArray());
-                }
+                return values.Length == 1 ? format : string.Format(culture, format, new ReadOnlySpan<object?>(values, 1, values.Length - 1));
             }
             catch (FormatException)
             {
@@ -337,62 +326,52 @@ public static class Stringer
             // GC.Collect();
             lock (extensionObjectsCS)
             {
-                foreach (var x in extensionObjects)
-                {
-                    object? target = x.TargetObject?.Target;
-                    if (target != null)
+                var node = extensionObjects.First;
+                while (node != null)
+                {// Objects may be registered during the update, so the list is not enumerated with foreach.
+                    if (node.Value.TargetObject.Target is { } target)
                     {
-                        if (x.TargetProperty != null)
-                        { // target object
-                            if (x.TargetProperty is DependencyProperty)
-                            {
-                                DependencyObject? obj = target as DependencyObject;
-                                DependencyProperty? prop = x.TargetProperty as DependencyProperty;
-                                Action updateAction = () =>
-                                {
-                                    if (obj != null && x.Key != null)
-                                    {
-                                        obj.SetValue(prop, HashedString.GetOrIdentifier(x.Key));
-                                    }
-                                };
+                        UpdateTarget(target, node.Value);
+                    }
 
-                                // Check whether the target object can be accessed from the
-                                // current thread, and use Dispatcher.Invoke if it can't
-                                if (obj != null)
-                                {
-                                    if (obj.CheckAccess())
-                                    {
-                                        updateAction();
-                                    }
-                                    else
-                                    {
-                                        obj.Dispatcher.Invoke(updateAction);
-                                    }
-                                }
-                            }
-                            else
-                            {
-                                System.Reflection.PropertyInfo? prop = x.TargetProperty as System.Reflection.PropertyInfo;
-                                if (prop != null && x.Key != null)
-                                {
-                                    prop.SetValue(target, HashedString.GetOrIdentifier(x.Key));
-                                }
-                            }
-                        }
-                        else
-                        { // StringerBindingSource
-                            var s = (StringerBindingSource)target;
-                            s.NotifyCultureChanged();
-                        }
-                    }
-                    else
-                    { // no target
-                    }
+                    node = node.Next;
                 }
 
                 // Clean();
             }
         });
+    }
+
+    private static void UpdateTarget(object target, StringerExtensionObject x)
+    {
+        if (target is StringerBindingSource bindingSource)
+        { // StringerBindingSource
+            bindingSource.NotifyCultureChanged();
+        }
+        else if (x.Key == null)
+        {
+            return;
+        }
+        else if (x.TargetProperty is DependencyProperty dependencyProperty)
+        {
+            if (target is DependencyObject obj)
+            {
+                // Check whether the target object can be accessed from the
+                // current thread, and use Dispatcher.Invoke if it can't
+                if (obj.CheckAccess())
+                {
+                    obj.SetValue(dependencyProperty, HashedString.GetOrIdentifier(x.Key));
+                }
+                else
+                {
+                    obj.Dispatcher.Invoke(() => UpdateTarget(target, x));
+                }
+            }
+        }
+        else if (x.TargetProperty is System.Reflection.PropertyInfo propertyInfo)
+        {
+            propertyInfo.SetValue(target, HashedString.GetOrIdentifier(x.Key));
+        }
     }
 
     private static void Clean()

@@ -48,6 +48,8 @@ public class App : AppBase
     /// </summary>
     public AppSettings Settings { get; private set; } = new();
 
+    private bool isConfirmingExit; // Accessed only from the UI thread.
+
     private void LoadCrystalData()
     {
         var crystalControl = this.GetService<CrystalControl>();
@@ -80,21 +82,13 @@ public class App : AppBase
     /// </summary>
     private void PrepareCulture()
     {
-        try
+        if (string.IsNullOrEmpty(this.Settings.Culture))
         {
-            if (this.Settings.Culture == string.Empty)
-            {
-                this.Settings.Culture = "en"; // English
-                if (CultureInfo.CurrentUICulture.Name == "ja-JP")
-                {
-                    this.Settings.Culture = "ja";
-                }
-            }
-
-            HashedString.TrySetCurrentCulture(this.Settings.Culture);
+            this.Settings.Culture = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ja" ? "ja" : "en";
         }
-        catch
-        {
+
+        if (!HashedString.TrySetCurrentCulture(this.Settings.Culture))
+        {// Unsupported culture
             this.Settings.Culture = DefaultCulture;
             HashedString.TrySetCurrentCulture(this.Settings.Culture);
         }
@@ -110,15 +104,28 @@ public class App : AppBase
     {
         return this.UIDispatcherQueue.EnqueueAsync(async () =>
         {
-            var result = await this.GetService<IMessageDialogService>().ShowMessageDialogAsync(0, Hashed.Dialog.Exit, Hashed.Dialog.Yes, Hashed.Dialog.No, 0, cancellationToken);
-            if (result.TryGetFirst(out var r) && r == ContentDialogResult.Primary)
-            {// Exit
-                this.Exit();
-                return true;
-            }
-            else
-            {// Canceled
+            if (this.isConfirmingExit)
+            {// The confirmation dialog is already open.
                 return false;
+            }
+
+            this.isConfirmingExit = true;
+            try
+            {
+                var result = await this.GetService<IMessageDialogService>().ShowMessageDialogAsync(0, Hashed.Dialog.Exit, Hashed.Dialog.Yes, Hashed.Dialog.No, 0, cancellationToken);
+                if (result.TryGetFirst(out var r) && r == ContentDialogResult.Primary)
+                {// Exit
+                    this.Exit();
+                    return true;
+                }
+                else
+                {// Canceled
+                    return false;
+                }
+            }
+            finally
+            {
+                this.isConfirmingExit = false;
             }
         });
     }

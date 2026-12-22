@@ -18,15 +18,7 @@ public partial class MainPage : ContentPage
     {
         this.count++;
 
-        if (this.count == 1)
-        {
-            this.CounterBtn.Text = $"Clicked {this.count} time";
-        }
-        else
-        {
-            this.CounterBtn.Text = $"Clicked {this.count} times";
-        }
-
+        this.CounterBtn.Text = this.count == 1 ? "Clicked 1 time" : $"Clicked {this.count} times";
         SemanticScreenReader.Announce(this.CounterBtn.Text);
     }
 }

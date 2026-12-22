@@ -64,12 +64,7 @@ public static class TextBoxBehavior
     {
         if (sender is TextBox tb)
         {
-            var selectAllOnGotFocus = GetSelectAllOnGotFocus(tb);
-
-            if (selectAllOnGotFocus)
-            {
-                tb.SelectAll();
-            }
+            tb.SelectAll();
         }
     }
 
@@ -95,13 +90,7 @@ public class StringerFormatConverter : IMultiValueConverter
 {
     public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
     {
-        var format = HashedString.GetOrIdentifier((string)parameter);
-        if (format == null)
-        {
-            return "null";
-        }
-
-        return string.Format(culture, format, values);
+        return string.Format(culture, HashedString.GetOrIdentifier((string)parameter), values);
     }
 
     public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)
@@ -136,24 +125,12 @@ public static class DependencyObjectExtensions
     // Children - 子要素を取得
     public static IEnumerable<DependencyObject> Children(this DependencyObject obj)
     {
-        if (obj == null)
-        {
-            throw new ArgumentNullException("obj");
-        }
+        ArgumentNullException.ThrowIfNull(obj);
 
         var count = VisualTreeHelper.GetChildrenCount(obj); // VisualTreeHelper
-        if (count == 0)
-        {
-            yield break;
-        }
-
         for (int i = 0; i < count; i++)
         {
-            var child = VisualTreeHelper.GetChild(obj, i);
-            if (child != null)
-            {
-                yield return child;
-            }
+            yield return VisualTreeHelper.GetChild(obj, i);
         }
     }
 
@@ -167,10 +144,7 @@ public static class DependencyObjectExtensions
     // Descendants - 子孫要素を取得
     public static IEnumerable<DependencyObject> Descendants(this DependencyObject obj)
     {
-        if (obj == null)
-        {
-            throw new ArgumentNullException("obj");
-        }
+        ArgumentNullException.ThrowIfNull(obj);
 
         foreach (var child in obj.Children())
         {
@@ -192,21 +166,14 @@ public static class DependencyObjectExtensions
     // LogicalDescendants - 子孫要素を取得
     public static IEnumerable<DependencyObject> LogicalDescendants(this DependencyObject obj)
     {
-        if (obj == null)
-        {
-            throw new ArgumentNullException("obj");
-        }
+        ArgumentNullException.ThrowIfNull(obj);
 
-        foreach (var child in LogicalTreeHelper.GetChildren(obj))
+        foreach (var child in obj.LogicalChildren())
         {
-            var x = child as DependencyObject;
-            if (x != null)
+            yield return child;
+            foreach (var grandChild in child.LogicalDescendants())
             {
-                yield return x;
-                foreach (var y in x.LogicalDescendants())
-                {
-                    yield return y;
-                }
+                yield return grandChild;
             }
         }
     }
@@ -221,19 +188,8 @@ public static class DependencyObjectExtensions
     // LogicalChildren - 子要素を取得
     public static IEnumerable<DependencyObject> LogicalChildren(this DependencyObject obj)
     {
-        if (obj == null)
-        {
-            throw new ArgumentNullException("obj");
-        }
-
-        foreach (var child in LogicalTreeHelper.GetChildren(obj))
-        {
-            var x = child as DependencyObject;
-            if (x != null)
-            {
-                yield return x;
-            }
-        }
+        ArgumentNullException.ThrowIfNull(obj);
+        return LogicalTreeHelper.GetChildren(obj).OfType<DependencyObject>();
     }
 
     // LogicalChildren - 特定の型の子要素を取得
@@ -269,14 +225,12 @@ public static class VisualTreeUtility
         where T : DependencyObject
     {
         var parent = VisualTreeHelper.GetParent(dependencyObject);
-
-        if (parent == null)
+        while (parent is not null and not T)
         {
-            return null;
+            parent = VisualTreeHelper.GetParent(parent);
         }
 
-        var parentT = parent as T;
-        return parentT ?? FindAncestor<T>(parent);
+        return parent as T;
     }
 
     /// <summary>
@@ -314,22 +268,27 @@ public static class ObservableCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(collection);
         ArgumentNullException.ThrowIfNull(comparison);
-        var sortedIndices = Enumerable.Range(0, collection.Count).ToList();
-        sortedIndices.Sort((left, right) =>
+        var sortedIndices = new int[collection.Count];
+        for (var i = 0; i < sortedIndices.Length; i++)
+        {
+            sortedIndices[i] = i;
+        }
+
+        var currentIndices = (int[])sortedIndices.Clone();
+        Array.Sort(sortedIndices, (left, right) =>
         {
             var result = comparison(collection[left], collection[right]);
             return result != 0 ? result : left.CompareTo(right);
         });
-        var currentIndices = Enumerable.Range(0, collection.Count).ToList();
 
-        for (int i = 0; i < sortedIndices.Count; i++)
+        for (var i = 0; i < sortedIndices.Length; i++)
         {
-            var oldIndex = currentIndices.IndexOf(sortedIndices[i], i);
+            var oldIndex = Array.IndexOf(currentIndices, sortedIndices[i], i);
             if (oldIndex != i)
             {
                 collection.Move(oldIndex, i);
-                currentIndices.RemoveAt(oldIndex);
-                currentIndices.Insert(i, sortedIndices[i]);
+                Array.Copy(currentIndices, i, currentIndices, i + 1, oldIndex - i);
+                currentIndices[i] = sortedIndices[i];
             }
         }
     }
@@ -396,17 +355,21 @@ public class DragDropListView : ListView
             if (Math.Abs(nowPos.X - this.dragStartPos.X) > SystemParameters.MinimumHorizontalDragDistance ||
                 Math.Abs(nowPos.Y - this.dragStartPos.Y) > SystemParameters.MinimumVerticalDragDistance)
             {
-                this.AllowDrop = true;
-
                 var layer = AdornerLayer.GetAdornerLayer(this);
+                this.AllowDrop = true;
                 this.dragGhost = new DragAdorner(this, this.dragItem, 0.5, this.dragStartPos);
-                layer.Add(this.dragGhost);
-                DragDrop.DoDragDrop(this.dragItem, this.dragItem, DragDropEffects.Move);
-                layer.Remove(this.dragGhost);
-                this.dragItem = null;
-                this.dragGhost = null;
-
-                this.AllowDrop = false;
+                layer?.Add(this.dragGhost);
+                try
+                {
+                    DragDrop.DoDragDrop(this.dragItem, this.dragItem, DragDropEffects.Move);
+                }
+                finally
+                {
+                    layer?.Remove(this.dragGhost);
+                    this.dragItem = null;
+                    this.dragGhost = null;
+                    this.AllowDrop = false;
+                }
             }
         }
 
@@ -478,7 +441,7 @@ public class DragDropListViewItem : ListViewItem
     protected override void OnMouseEnter(MouseEventArgs e)
     { // マウスドラッグで、選択要素を変更しないようにする。
         var parent = ItemsControl.ItemsControlFromItemContainer(this); // as UIElement, VisualTreeUtility.FindAncestor<DragDropListView>(this)
-        if (parent.IsMouseCaptured)
+        if (parent?.IsMouseCaptured == true)
         {
             parent.ReleaseMouseCapture();
         }

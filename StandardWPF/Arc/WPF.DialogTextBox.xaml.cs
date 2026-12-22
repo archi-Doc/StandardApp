@@ -58,24 +58,11 @@ public struct TextInputDialogResult
 /// </summary>
 public partial class TextInputDialog : Window
 {
-    private string fMessage = string.Empty;
-    private MessageBoxButton fButton = MessageBoxButton.OK;
-    private MessageBoxResult fResult = MessageBoxResult.None; // focused button and dialog result.
+    public string Message { get; set; } = string.Empty;
 
-    public string Message
-    {
-        get { return this.fMessage; } set { this.fMessage = value; }
-    }
+    public MessageBoxButton Button { get; set; } = MessageBoxButton.OK;
 
-    public MessageBoxButton Button
-    {
-        get { return this.fButton; } set { this.fButton = value; }
-    }
-
-    public MessageBoxResult Result
-    {
-        get { return this.fResult; } set { this.fResult = value; }
-    }
+    public MessageBoxResult Result { get; set; } = MessageBoxResult.None; // focused button and dialog result.
 
     public TextBlock TextBlock
     {
@@ -88,51 +75,22 @@ public partial class TextInputDialog : Window
 
     public AsyncTextValidator ValidateTextAsync { get; private set; }
 
-    private string captionOK;
-    private string captionCancel;
-    private string captionYes;
-    private string captionNo;
+    private bool isProcessing; // True while the text is being validated.
 
     public TextInputDialog(Window owner, TextInputDialogParameters parameters)
     {
         this.InitializeComponent();
 
-        this.captionOK = HashedString.GetOrAlternative("Dialog.Ok", "O K");
-        this.captionCancel = HashedString.GetOrAlternative("Dialog.Cancel", "Cancel");
-        this.captionYes = HashedString.GetOrAlternative("Dialog.Yes", "Yes");
-        this.captionNo = HashedString.GetOrAlternative("Dialog.No", "No");
-
-        // settings
-        this.FontSize = owner.FontSize;
-        this.Owner = owner;
-        this.WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        this.ShowInTaskbar = false;
+        DialogHelper.Initialize(this, owner);
         if (parameters.TextMaxLength != 0)
         {
             this.textBox.MaxLength = parameters.TextMaxLength;
         }
 
-        // visual
-        this.Foreground = Brushes.DarkBlue;
-
         // set parameters
-        if (parameters.MessageHash != 0)
-        {
-            this.fMessage = HashedString.GetOrEmpty(parameters.MessageHash);
-        }
-
-        if (this.fMessage == null || this.fMessage == string.Empty)
-        {
-            this.fMessage = parameters.Message;
-        }
-
-        if (this.fMessage == null)
-        {
-            this.fMessage = string.Empty;
-        }
-
-        this.fButton = parameters.Button;
-        this.fResult = parameters.Result;
+        this.Message = DialogHelper.GetMessage(parameters.MessageHash, parameters.Message);
+        this.Button = parameters.Button;
+        this.Result = parameters.Result;
         this.Text = parameters.Text;
         this.ValidateText = parameters.ValidateText;
         this.ValidateTextAsync = parameters.ValidateTextAsync;
@@ -140,10 +98,11 @@ public partial class TextInputDialog : Window
         this.textBox.Text = this.Text;
         if (this.PART_TextBlock.Inlines.Count < 1)
         {
-            this.PART_TextBlock.Text = this.fMessage;
+            this.PART_TextBlock.Text = this.Message;
         }
 
-        this.SetupButton();
+        DialogHelper.AddButtons(this.PART_StackPanel, this.Button, this.Result, 12, this.Button_Click);
+        this.Result = MessageBoxResult.None; // Closing the window without choosing a button (e.g. Alt+F4) is not a choice.
 
         Transformer.Instance.Register(this);
     }
@@ -154,47 +113,11 @@ public partial class TextInputDialog : Window
         this.DragMove();
     }
 
-    // Setup Buttons.
-    private void SetupButton()
-    {
-        if (this.fButton == MessageBoxButton.OK)
-        {
-            this.CreateButton("btnOK", this.captionOK);
-        }
-        else if (this.fButton == MessageBoxButton.OKCancel)
-        {
-            this.CreateButton("btnOK", this.captionOK);
-            this.CreateButton("btnCancel", this.captionCancel);
-        }
-        else if (this.fButton == MessageBoxButton.YesNo)
-        {
-            this.CreateButton("btnYes", this.captionYes);
-            this.CreateButton("btnNo", this.captionNo);
-        }
-        else if (this.fButton == MessageBoxButton.YesNoCancel)
-        {
-            this.CreateButton("btnYes", this.captionYes);
-            this.CreateButton("btnNo", this.captionNo);
-            this.CreateButton("btnCancel", this.captionCancel);
-        }
-
-        // right margin.
-        var border = new Border();
-        border.Width = 10;
-        this.PART_StackPanel.Children.Add(border);
-    }
-
     private async Task<bool> Process()
     { // true: success, false: fail
         string t = this.textBox.Text;
-        bool flag = true;
-
-        if (this.ValidateText != null)
-        {
-            flag = this.ValidateText(ref t); // validate.
-        }
-
-        if (this.ValidateTextAsync != null)
+        bool flag = this.ValidateText == null || this.ValidateText(ref t); // validate.
+        if (flag && this.ValidateTextAsync != null)
         {
             t = await this.ValidateTextAsync(t); // validate async
         }
@@ -214,146 +137,61 @@ public partial class TextInputDialog : Window
         return true;
     }
 
+    private async Task TryClose(MessageBoxResult result)
+    {
+        if (result == MessageBoxResult.OK || result == MessageBoxResult.Yes)
+        { // check
+            if (this.isProcessing)
+            {
+                return;
+            }
+
+            this.isProcessing = true;
+            try
+            {
+                if (!await this.Process() || !this.IsVisible)
+                {// Invalid text, or the dialog was closed during the validation.
+                    return;
+                }
+            }
+            finally
+            {
+                this.isProcessing = false;
+            }
+        }
+
+        this.Result = result;
+        this.Close();
+    }
+
     private void FocusTextBox()
     { // focus on the text box
         Keyboard.Focus(this.textBox);
         this.textBox.SelectAll();
     }
 
-    private async void Button_Click(object sender, EventArgs e)
+    private async void Button_Click(object sender, RoutedEventArgs e)
     {
-        Button? button = sender as Button;
-        if (button == null)
+        if (sender is Button { Tag: MessageBoxResult result })
         {
-            return;
+            await this.TryClose(result);
         }
-
-        if (button.Name == "btnOK")
-        {
-            this.fResult = MessageBoxResult.OK;
-        }
-        else if (button.Name == "btnCancel")
-        {
-            this.fResult = MessageBoxResult.Cancel;
-        }
-        else if (button.Name == "btnYes")
-        {
-            this.fResult = MessageBoxResult.Yes;
-        }
-        else if (button.Name == "btnNo")
-        {
-            this.fResult = MessageBoxResult.No;
-        }
-
-        if (this.fResult == MessageBoxResult.OK || this.fResult == MessageBoxResult.Yes)
-        { // check
-            bool result = await this.Process();
-            if (!result)
-            {
-                return;
-            }
-        }
-
-        this.Close();
     }
 
     private async void Window_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Escape)
         { // escape key
-            if (this.fButton == MessageBoxButton.OK)
-            {// ok -> ok
-                this.fResult = MessageBoxResult.OK;
-                this.Close();
-            }
-            else if (this.fButton == MessageBoxButton.OKCancel)
-            {// ok cancel -> cancel
-                this.fResult = MessageBoxResult.Cancel;
-                this.Close();
-            }
-            else if (this.fButton == MessageBoxButton.YesNo)
-            {// yes no -> wait
-            }
-            else if (this.fButton == MessageBoxButton.YesNoCancel)
-            {// yes no cancel -> cancel
-                this.fResult = MessageBoxResult.Cancel;
+            var result = DialogHelper.GetEscapeResult(this.Button);
+            if (result != MessageBoxResult.None)
+            {
+                this.Result = result;
                 this.Close();
             }
         }
         else if (e.Key == Key.Enter)
         {
-            if (this.fButton == MessageBoxButton.OK)
-            {// ok -> ok
-                this.fResult = MessageBoxResult.OK;
-            }
-            else if (this.fButton == MessageBoxButton.OKCancel)
-            {// ok cancel -> ok
-                this.fResult = MessageBoxResult.OK;
-            }
-            else if (this.fButton == MessageBoxButton.YesNo)
-            {// yes no -> yes
-                this.fResult = MessageBoxResult.Yes;
-            }
-            else if (this.fButton == MessageBoxButton.YesNoCancel)
-            {// yes no cancel -> yes
-                this.fResult = MessageBoxResult.Yes;
-            }
-
-            bool result = await this.Process();
-            if (result)
-            {
-                this.Close();
-            }
-        }
-    }
-
-    // Create button and set focus on specified button (fResult).
-    private void CreateButton(string name, string caption)
-    {
-        var button = new Button();
-        button.Name = name;
-        button.Width = 80;
-        button.Content = caption;
-        button.Margin = new Thickness(0, 12, 6, 12);
-
-        button.Click += new RoutedEventHandler(this.Button_Click);
-
-        this.PART_StackPanel.Children.Add(button);
-
-        if (this.fResult == MessageBoxResult.None)
-        {
-            if ((name == "btnOK") || (name == "btnYes"))
-            {
-                Keyboard.Focus(button);
-            }
-        }
-        else if (this.fResult == MessageBoxResult.OK)
-        {
-            if (name == "btnOK")
-            {
-                Keyboard.Focus(button);
-            }
-        }
-        else if (this.fResult == MessageBoxResult.Cancel)
-        {
-            if (name == "btnCancel")
-            {
-                Keyboard.Focus(button);
-            }
-        }
-        else if (this.fResult == MessageBoxResult.Yes)
-        {
-            if (name == "btnYes")
-            {
-                Keyboard.Focus(button);
-            }
-        }
-        else if (this.fResult == MessageBoxResult.No)
-        {
-            if (name == "btnNo")
-            {
-                Keyboard.Focus(button);
-            }
+            await this.TryClose(DialogHelper.GetDefaultResult(this.Button));
         }
     }
 

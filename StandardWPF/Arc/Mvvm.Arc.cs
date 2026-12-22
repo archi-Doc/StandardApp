@@ -171,15 +171,14 @@ public abstract class DelegateCommandBase : ICommand, IActiveAware
     /// <param name="propertyExpression">The property expression. Example: ObservesProperty(() => PropertyName).</param>
     protected internal void ObservesPropertyInternal<T>(Expression<Func<T>> propertyExpression)
     {
-        if (this.observedPropertiesExpressions.Contains(propertyExpression.ToString()))
+        var expression = propertyExpression.ToString();
+        if (this.observedPropertiesExpressions.Contains(expression))
         {
-            throw new ArgumentException($"{propertyExpression.ToString()} is already being observed.", nameof(propertyExpression));
+            throw new ArgumentException($"{expression} is already being observed.", nameof(propertyExpression));
         }
-        else
-        {
-            PropertyObserver.Observes(propertyExpression, this.RaiseCanExecuteChanged);
-            this.observedPropertiesExpressions.Add(propertyExpression.ToString());
-        }
+
+        PropertyObserver.Observes(propertyExpression, this.RaiseCanExecuteChanged);
+        this.observedPropertiesExpressions.Add(expression);
     }
 
     /// <summary>
@@ -396,16 +395,11 @@ public class DelegateCommand<T> : DelegateCommandBase
         ArgumentNullException.ThrowIfNull(executeMethod);
         ArgumentNullException.ThrowIfNull(canExecuteMethod);
 
-        TypeInfo genericTypeInfo = typeof(T).GetTypeInfo();
-
         // DelegateCommand allows object or Nullable<>.
         // note: Nullable<> is a struct so we cannot use a class constraint.
-        if (genericTypeInfo.IsValueType)
+        if (default(T) is not null)
         {
-            if ((!genericTypeInfo.IsGenericType) || (!typeof(Nullable<>).GetTypeInfo().IsAssignableFrom(genericTypeInfo.GetGenericTypeDefinition().GetTypeInfo())))
-            {
-                throw new InvalidCastException();
-            }
+            throw new InvalidCastException();
         }
 
         this.executeMethod = executeMethod;

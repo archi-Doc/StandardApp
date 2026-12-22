@@ -39,14 +39,9 @@ public class TestCommand : ISimpleCommand<TestOptions>
         this.consoleService.WriteLine("Test command:", ConsoleColor.Red);
         Console.WriteLine($"Number is {options.Number}");
 
-        var c = new ThreadCore(this.root, parameter =>
+        var c = new ThreadCore(this.root, core =>
         {
-            var core = (ThreadCore)parameter!;
-            try
-            {
-                Task.Delay(options.Number, core.CancellationToken).Wait();
-            }
-            catch
+            if (!core.TryDelay(Math.Max(options.Number, Timeout.Infinite), cancellationToken).GetAwaiter().GetResult())
             {
                 this.logger.GetWriter()?.Write("canceled");
             }

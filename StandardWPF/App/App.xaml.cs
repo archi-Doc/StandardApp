@@ -10,6 +10,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Documents;
 using System.Windows.Threading;
 using Arc.WPF;
 using DryIoc; // alternative: SimpleInjector
@@ -33,8 +34,6 @@ public static partial class App
     static App()
     {
     }
-
-    public static bool IsInitialized { get; set; } = false; // Application initialized
 
     public static bool IsSessionEnding { get; set; } = false; // Session ending
 
@@ -85,6 +84,28 @@ public static partial class App
         }
 
         Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+    }
+
+    /// <summary>
+    /// Creates a hyperlink that opens the URL in the default browser.
+    /// </summary>
+    /// <param name="url">The absolute HTTP or HTTPS URL to open.</param>
+    /// <returns>The hyperlink.</returns>
+    public static Hyperlink CreateHyperlink(string url)
+    {
+        var hyperlink = new Hyperlink(new Run(url)) { NavigateUri = new Uri(url) };
+        hyperlink.RequestNavigate += static (s, e) =>
+        {
+            try
+            {
+                OpenBrowser(e.Uri.AbsoluteUri);
+            }
+            catch
+            {
+            }
+        };
+
+        return hyperlink;
     }
 
     private static void Bootstrap()
@@ -220,17 +241,13 @@ public static partial class App
         Options = data.Options;
 
         // Set culture
-        try
+        if (string.IsNullOrEmpty(App.Settings.Culture))
         {
-            if (App.Settings.Culture == string.Empty)
-            {
-                App.Settings.Culture = CultureInfo.CurrentUICulture.Name == "ja-JP" ? "ja" : "en";
-            }
-
-            HashedString.TrySetCurrentCulture(App.Settings.Culture);
+            App.Settings.Culture = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ja" ? "ja" : "en";
         }
-        catch
-        {
+
+        if (!HashedString.TrySetCurrentCulture(App.Settings.Culture))
+        {// Unsupported culture
             App.Settings.Culture = AppConst.DefaultCulture;
             HashedString.TrySetCurrentCulture(App.Settings.Culture);
         }
@@ -246,8 +263,9 @@ public static partial class App
             var application = new WpfApplication();
             application.Start();
         }
-        catch (Exception)
+        catch (Exception ex)
         {// Log the exception and exit.
+            Log.Fatal(ex, "Unhandled exception.");
         }
         finally
         {
@@ -270,10 +288,6 @@ public partial class WpfApplication : System.Windows.Application
         this.Run(mainWindow);
     }
 
-    private void Application_Startup(object sender, StartupEventArgs e)
-    {
-    }
-
     private void Application_Exit(object sender, ExitEventArgs e)
     {
         Log.Information("App exit.");
@@ -287,14 +301,6 @@ public partial class WpfApplication : System.Windows.Application
     {
         Log.Information("Session ending.");
         App.IsSessionEnding = true;
-    }
-
-    private void Application_Activated(object sender, System.EventArgs e)
-    { // application activated.
-        if (!App.IsInitialized)
-        {
-            App.IsInitialized = true;
-        }
     }
 }
 
@@ -337,11 +343,7 @@ public partial class AppData
             loadError = true;
         }
 
-        if (appData == null)
-        {
-            appData = TinyhandSerializer.Reconstruct<AppData>();
-        }
-
+        appData ??= TinyhandSerializer.Reconstruct<AppData>();
         appData.Settings.HasLoadError = loadError;
 
         return appData;
@@ -351,14 +353,15 @@ public partial class AppData
     {
         try
         {
-            var bytes = TinyhandSerializer.Serialize(this);
-            using (var fs = File.Create(Path.Combine(App.DataDirectory, AppConst.DataFileName)))
-            {
-                fs.Write(bytes.AsSpan());
-            }
+            // Write to a temporary file first, so that the existing data is not lost if the process is interrupted.
+            var path = Path.Combine(App.DataDirectory, AppConst.DataFileName);
+            var temporaryPath = path + ".tmp";
+            File.WriteAllBytes(temporaryPath, TinyhandSerializer.Serialize(this));
+            File.Move(temporaryPath, path, true);
         }
-        catch
+        catch (Exception ex)
         {
+            Log.Error(ex, "Failed to save the application data.");
         }
     }
 }

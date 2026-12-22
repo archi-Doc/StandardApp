@@ -2,7 +2,6 @@
 
 using System;
 using System.Collections.ObjectModel;
-using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
@@ -97,11 +96,7 @@ public partial class MainViewModel
     {
         get
         {
-            return this.clearItemsCommand ?? (this.clearItemsCommand = new DelegateCommand(
-                () =>
-                {
-                    this.TestItems.ClearAll();
-                }));
+            return this.clearItemsCommand ??= new DelegateCommand(this.TestItems.ClearAll);
         }
     }
 
@@ -111,14 +106,17 @@ public partial class MainViewModel
     {
         get
         {
-            return this.incrementSelectedIdCommand ?? (this.incrementSelectedIdCommand = new DelegateCommand(
+            return this.incrementSelectedIdCommand ??= new DelegateCommand(
                 () =>
                 {
-                    foreach (var x in this.TestItems.ObservableChain.Where(x => x.SelectionState == 2))
+                    foreach (var x in this.TestItems.ObservableChain)
                     {
-                        x.IdValue++;
+                        if (x.SelectionState == 2)
+                        {
+                            x.IdValue++;
+                        }
                     }
-                }));
+                });
         }
     }
 
@@ -128,17 +126,17 @@ public partial class MainViewModel
     {
         get
         {
-            return this.decrementSelectedIdCommand ?? (this.decrementSelectedIdCommand = new DelegateCommand(
+            return this.decrementSelectedIdCommand ??= new DelegateCommand(
                 () =>
                 {
-                    foreach (var x in this.TestItems.ObservableChain.Where(x => x.SelectionState == 2))
+                    foreach (var x in this.TestItems.ObservableChain)
                     {
-                        if (x.IdValue > 0)
+                        if (x.SelectionState == 2 && x.IdValue > 0)
                         {
                             x.IdValue--;
                         }
                     }
-                }));
+                });
         }
     }
 
@@ -330,14 +328,10 @@ public partial class MainViewModel
 
     private IMainViewService ViewService => App.Resolve<IMainViewService>(); // To avoid a circular dependency, get an instance when necessary.
 
-    private void ExitWithoutConfirmationAfterDelay()
+    private async void ExitWithoutConfirmationAfterDelay()
     {
-        Task.Run(() =>
-        {
-            System.Threading.Thread.Sleep(1000);
-            this.ViewService.HandleMessage(MessageId.ExitWithoutConfirmation);
-            return;
-        });
+        await Task.Delay(1000);
+        this.ViewService.HandleMessage(MessageId.ExitWithoutConfirmation);
     }
 
     private void ShowDescriptionDialog()
@@ -345,6 +339,5 @@ public partial class MainViewModel
         var p = default(DialogParameters);
         p.MessageHash = Hashed.App.Description;
         this.ViewService.ShowDialogAsync(p);
-        return;
     }
 }
