@@ -2,7 +2,6 @@
 
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
-using StandardWinUI.PresentationState;
 
 namespace StandardWinUI.PresentationState;
 
@@ -50,11 +49,7 @@ public sealed partial class InformationPage : Page
 
     private void ShowLicense(string key)
     {
-        var license = HashedString.GetOrEmpty(key);
-        if (!string.IsNullOrEmpty(license))
-        {
-            this.textBox.Text = license;
-        }
+        this.textBox.Text = HashedString.GetOrEmpty(key);
     }
 
     private void AddLicense(string key, string title, bool isSelected = false)

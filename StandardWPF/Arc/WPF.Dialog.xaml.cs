@@ -9,7 +9,6 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using Tinyhand;
 
 #pragma warning disable SA1201 // Elements should appear in the correct order
 #pragma warning disable SA1202 // Elements should be ordered by access
@@ -36,110 +35,55 @@ public struct DialogParameters
 /// </summary>
 public partial class MessageDialog : Window
 {
-    private string fMessage = string.Empty; // message.
-    private MessageBoxButton fButton = MessageBoxButton.OK; // button.
-    private MessageBoxImage fImage = MessageBoxImage.Information; // icon.
-    private MessageBoxResult fResult = MessageBoxResult.None; // focused button and dialog result.
+    public string Message { get; set; } = string.Empty; // message.
 
-    public string Message
-    {
-        get { return this.fMessage; }
-        set { this.fMessage = value; }
-    }
+    public MessageBoxButton Button { get; set; } = MessageBoxButton.OK; // button.
 
-    public MessageBoxButton Button
-    {
-        get { return this.fButton; }
-        set { this.fButton = value; }
-    }
+    public MessageBoxImage Image { get; set; } = MessageBoxImage.Information; // icon.
 
-    public MessageBoxImage Image
-    {
-        get { return this.fImage; }
-        set { this.fImage = value; }
-    }
-
-    public MessageBoxResult Result
-    {
-        get { return this.fResult; }
-        set { this.fResult = value; }
-    }
+    public MessageBoxResult Result { get; set; } = MessageBoxResult.None; // focused button and dialog result.
 
     public TextBlock TextBlock
     {
         get { return this.PART_TextBlock; }
     }
 
-    private string captionOK;
-    private string captionCancel;
-    private string captionYes;
-    private string captionNo;
-
     public MessageDialog(Window owner)
     {
         this.InitializeComponent();
 
-        this.captionOK = HashedString.GetOrAlternative("Dialog.Ok", "O K");
-        this.captionCancel = HashedString.GetOrAlternative("Dialog.Cancel", "Cancel");
-        this.captionYes = HashedString.GetOrAlternative("Dialog.Yes", "Yes");
-        this.captionNo = HashedString.GetOrAlternative("Dialog.No", "No");
-
-        // settings
-        this.FontSize = owner.FontSize;
-        this.Owner = owner;
-        this.WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        this.ShowInTaskbar = false;
-
-        // visual
-        this.Foreground = Brushes.DarkBlue;
-
+        DialogHelper.Initialize(this, owner);
         Transformer.Instance.Register(this);
     }
 
     public MessageDialog(Window owner, DialogParameters parameters)
         : this(owner)
     {
-        if (parameters.MessageHash != 0)
-        {
-            this.fMessage = HashedString.GetOrEmpty(parameters.MessageHash);
-        }
-
-        if (this.fMessage == string.Empty)
-        {
-            this.fMessage = parameters.Message;
-        }
-
-        this.fButton = parameters.Button;
-        this.fImage = parameters.Image;
-        if (this.fImage == MessageBoxImage.None)
-        {
-            this.fImage = MessageBoxImage.Information;
-        }
-
-        this.fResult = parameters.Result;
+        this.Message = DialogHelper.GetMessage(parameters.MessageHash, parameters.Message);
+        this.Button = parameters.Button;
+        this.Image = parameters.Image == MessageBoxImage.None ? MessageBoxImage.Information : parameters.Image;
+        this.Result = parameters.Result;
     }
 
-    public async Task<MessageBoxResult> ShowDialogAsync()
+    public Task<MessageBoxResult> ShowDialogAsync()
     {
-        return await this.Dispatcher.InvokeAsync(() =>
+        return this.Dispatcher.InvokeAsync(() =>
         {
             this.ShowDialog();
             return this.Result;
-        });
+        }).Task;
     }
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
         if (this.PART_TextBlock.Inlines.Count < 1)
         {
-            this.PART_TextBlock.Text = this.fMessage;
+            this.PART_TextBlock.Text = this.Message;
         }
 
         this.SetupButtonImage();
-        this.SetupButton();
-
-        Arc.WinAPI.NativeMethods.SendKey(Arc.WinAPI.VirtualKeyCode.DOWN); // down arrow
-        Arc.WinAPI.NativeMethods.SendKey(Arc.WinAPI.VirtualKeyCode.UP); // up arrow
+        DialogHelper.AddButtons(this.PART_StackPanel, this.Button, this.Result, 10, this.Button_Click);
+        this.Result = MessageBoxResult.None; // Closing the window without choosing a button (e.g. Alt+F4) is not a choice.
     }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
@@ -148,136 +92,22 @@ public partial class MessageDialog : Window
         this.DragMove();
     }
 
-    // Setup Buttons.
-    private void SetupButton()
+    private void Button_Click(object sender, RoutedEventArgs e)
     {
-        if (this.fButton == MessageBoxButton.OK)
+        if (sender is Button { Tag: MessageBoxResult result })
         {
-            this.CreateButton("btnOK", this.captionOK);
+            this.Result = result;
+            this.Close();
         }
-        else if (this.fButton == MessageBoxButton.OKCancel)
-        {
-            this.CreateButton("btnOK", this.captionOK);
-            this.CreateButton("btnCancel", this.captionCancel);
-        }
-        else if (this.fButton == MessageBoxButton.YesNo)
-        {
-            this.CreateButton("btnYes", this.captionYes);
-            this.CreateButton("btnNo", this.captionNo);
-        }
-        else if (this.fButton == MessageBoxButton.YesNoCancel)
-        {
-            this.CreateButton("btnYes", this.captionYes);
-            this.CreateButton("btnNo", this.captionNo);
-            this.CreateButton("btnCancel", this.captionCancel);
-        }
-
-        // right margin.
-        var border = new Border();
-        border.Width = 10;
-        this.PART_StackPanel.Children.Add(border);
-    }
-
-    private void Button_Click(object sender, EventArgs e)
-    {
-        var button = sender as Button;
-        if (button == null)
-        {
-            return;
-        }
-
-        if (button.Name == "btnOK")
-        {
-            this.fResult = MessageBoxResult.OK;
-        }
-        else if (button.Name == "btnCancel")
-        {
-            this.fResult = MessageBoxResult.Cancel;
-        }
-        else if (button.Name == "btnYes")
-        {
-            this.fResult = MessageBoxResult.Yes;
-        }
-        else if (button.Name == "btnNo")
-        {
-            this.fResult = MessageBoxResult.No;
-        }
-
-        this.Close();
     }
 
     private void Window_KeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape)
+        if (e.Key == Key.Escape &&
+            DialogHelper.GetEscapeResult(this.Button) is var result && result != MessageBoxResult.None)
         { // escape key
-            if (this.fButton == MessageBoxButton.OK)
-            { // ok -> ok
-                this.fResult = MessageBoxResult.OK;
-                this.Close();
-            }
-            else if (this.fButton == MessageBoxButton.OKCancel)
-            { // ok cancel -> cancel
-                this.fResult = MessageBoxResult.Cancel;
-                this.Close();
-            }
-            else if (this.fButton == MessageBoxButton.YesNo)
-            { // yes no -> wait
-            }
-            else if (this.fButton == MessageBoxButton.YesNoCancel)
-            { // yes no cancel -> cancel
-                this.fResult = MessageBoxResult.Cancel;
-                this.Close();
-            }
-        }
-    }
-
-    // Create button and set focus on specified button (fResult).
-    private void CreateButton(string name, string caption)
-    {
-        var button = new Button();
-        button.Name = name;
-        button.Width = 80;
-        button.Content = caption;
-        button.Margin = new Thickness(0, 10, 6, 10);
-
-        button.Click += new RoutedEventHandler(this.Button_Click);
-
-        this.PART_StackPanel.Children.Add(button);
-
-        if (this.fResult == MessageBoxResult.None)
-        {
-            if ((name == "btnOK") || (name == "btnYes"))
-            {
-                Keyboard.Focus(button);
-            }
-        }
-        else if (this.fResult == MessageBoxResult.OK)
-        {
-            if (name == "btnOK")
-            {
-                Keyboard.Focus(button);
-            }
-        }
-        else if (this.fResult == MessageBoxResult.Cancel)
-        {
-            if (name == "btnCancel")
-            {
-                Keyboard.Focus(button);
-            }
-        }
-        else if (this.fResult == MessageBoxResult.Yes)
-        {
-            if (name == "btnYes")
-            {
-                Keyboard.Focus(button);
-            }
-        }
-        else if (this.fResult == MessageBoxResult.No)
-        {
-            if (name == "btnNo")
-            {
-                Keyboard.Focus(button);
-            }
+            this.Result = result;
+            this.Close();
         }
     }
 
@@ -285,7 +115,7 @@ public partial class MessageDialog : Window
     {
         StockIconId id = StockIconId.SIID_INFO;
 
-        switch (this.fImage)
+        switch (this.Image)
         {
             case MessageBoxImage.Stop:
                 // case MessageBoxImage.Hand:
@@ -301,14 +131,14 @@ public partial class MessageDialog : Window
                 break;
         }
 
-        this.PART_Image.Source = this.GetStockIconById(id, StockIconFlags.Large);
+        this.PART_Image.Source = GetStockIconById(id, StockIconFlags.Large);
     }
 
     [DllImport("User32.dll")]
     private static extern bool DestroyIcon(nint hIcon);
 
     [DllImport("Shell32.dll")]
-    private static extern nint SHGetStockIconInfo(StockIconId siid, StockIconFlags uFlags, ref StockIconInfo psii);
+    private static extern int SHGetStockIconInfo(StockIconId siid, StockIconFlags uFlags, ref StockIconInfo psii);
 
     [StructLayoutAttribute(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct StockIconInfo
@@ -341,22 +171,21 @@ public partial class MessageDialog : Window
         SIID_ERROR = 80,
     }
 
-    private BitmapSource? GetStockIconById(StockIconId id, StockIconFlags flag)
+    private static BitmapSource? GetStockIconById(StockIconId id, StockIconFlags flag)
     {
-        BitmapSource? bitmapSource = null;
-        StockIconFlags flags = StockIconFlags.Handle | flag;
-
-        var info = default(StockIconInfo);
-        info.cbSize = (uint)Marshal.SizeOf(typeof(StockIconInfo));
-
-        nint result = SHGetStockIconInfo(id, flags, ref info);
-
-        if (info.hIcon != nint.Zero)
+        var info = new StockIconInfo { cbSize = (uint)Marshal.SizeOf<StockIconInfo>() };
+        if (SHGetStockIconInfo(id, StockIconFlags.Handle | flag, ref info) < 0 || info.hIcon == nint.Zero)
         {
-            bitmapSource = Imaging.CreateBitmapSourceFromHIcon(info.hIcon, Int32Rect.Empty, null);
-            DestroyIcon(info.hIcon);
+            return null;
         }
 
-        return bitmapSource;
+        try
+        {
+            return Imaging.CreateBitmapSourceFromHIcon(info.hIcon, Int32Rect.Empty, null);
+        }
+        finally
+        {
+            DestroyIcon(info.hIcon);
+        }
     }
 }

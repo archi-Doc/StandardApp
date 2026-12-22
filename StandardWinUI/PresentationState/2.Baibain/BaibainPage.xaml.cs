@@ -16,13 +16,6 @@ public sealed partial class BaibainPage : Page
 
     private void Button_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
     {
-        if (int.TryParse(this.textBox1.Text, out int value))
-        {
-            this.textBox2.Text = (value * 2L).ToString();
-        }
-        else
-        {
-            this.textBox2.Text = string.Empty;
-        }
+        this.textBox2.Text = int.TryParse(this.textBox1.Text, out var value) ? (value * 2L).ToString() : string.Empty;
     }
 }

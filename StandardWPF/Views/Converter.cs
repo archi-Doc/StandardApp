@@ -17,15 +17,9 @@ public class DateTimeToStringConverter : IValueConverter
 {// DateTime to String
     public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
     {
-        if (value != null && value is DateTime)
+        if (value is DateTime dt)
         {
-            var dt = (DateTime)value;
-            if (dt.Ticks == 0)
-            {
-                return string.Empty;
-            }
-
-            return dt.ToString(HashedString.Get("App.DateTime"));
+            return dt.Ticks == 0 ? string.Empty : dt.ToLocalTime().ToString(HashedString.Get(Hashed.App.DateTime), culture);
         }
 
         return System.Windows.DependencyProperty.UnsetValue;
@@ -46,20 +40,17 @@ public class DisplayScalingToStringConverter : IValueConverter
     {
         if (value is double d)
         {
-            return (d * 100).ToString("F0", culture) + "%";
+            return string.Create(culture, $"{d * 100:F0}%");
         }
-#if XAMARIN
-        return null;;
-#else
+
         return System.Windows.DependencyProperty.UnsetValue;
-#endif
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
     {
         if (value is string st &&
-            double.TryParse(st.TrimEnd('%', ' '), System.Globalization.NumberStyles.Float | System.Globalization.NumberStyles.AllowThousands, culture, out var percent) &&
-            double.IsFinite(percent) && percent > 0)
+            double.TryParse(st.AsSpan().TrimEnd("% "), System.Globalization.NumberStyles.Float | System.Globalization.NumberStyles.AllowThousands, culture, out var percent) &&
+            double.IsFinite(percent) && percent / 100 > 0)
         {
             return percent / 100;
         }
@@ -75,24 +66,12 @@ public class CultureToStringConverter : IValueConverter
 {// Culture to String
     public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
     {
-        if (value != null && value is string)
+        if (value is string st)
         {
-            switch ((string)value)
-            {
-                case "en": // eglish
-                    return HashedString.Get("Language.En");
-                case "ja": // japanese
-                    return HashedString.Get("Language.Ja");
-
-                default: // default = english
-                    return HashedString.Get("Language.En");
-            }
+            return HashedString.Get(st == "ja" ? "Language.Ja" : "Language.En"); // default = english
         }
-#if XAMARIN
-        return null;;
-#else
+
         return System.Windows.DependencyProperty.UnsetValue;
-#endif
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
@@ -108,35 +87,13 @@ public class BoolToVisibilityConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
     {
-        bool b = value is true;
-
-        if (parameter != null)
-        { // Reverse conversion on any given parameter.
-            b = !b;
-        }
-
+        var b = (value is true) != (parameter is not null); // Reverse conversion on any given parameter.
         return b ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
     {
-        bool b;
-
-        if (value is System.Windows.Visibility v)
-        {
-            b = v == System.Windows.Visibility.Visible;
-        }
-        else
-        {
-            b = false;
-        }
-
-        if (parameter != null)
-        { // Reverse conversion on any given parameter.
-            b = !b;
-        }
-
-        return b;
+        return (value is System.Windows.Visibility.Visible) != (parameter is not null); // Reverse conversion on any given parameter.
     }
 }
 
@@ -147,24 +104,11 @@ public class InverseBoolConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
     {
-        bool b = value is true;
-
-        return !b;
+        return value is not true;
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
     {
-        bool b;
-
-        if (value is bool b2)
-        {
-            b = b2;
-        }
-        else
-        {
-            b = false;
-        }
-
-        return !b;
+        return value is not true;
     }
 }

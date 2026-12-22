@@ -2,6 +2,7 @@
 
 using System;
 using System.Runtime.InteropServices;
+using Arc.Internal;
 using Tinyhand;
 
 #pragma warning disable SA1201 // Elements should appear in the correct order
@@ -142,13 +143,13 @@ public partial class DipPoint
 
     public void FromPoint(POINT point, double dpiX, double dpiY)
     {
-        this.X = point.X * 96d / dpiX;
-        this.Y = point.Y * 96d / dpiY;
+        this.X = Dpi.ToDip(point.X, dpiX);
+        this.Y = Dpi.ToDip(point.Y, dpiY);
     }
 
     public POINT ToPoint(double dpiX, double dpiY)
     {
-        return new POINT((int)(this.X * dpiX / 96), (int)(this.Y * dpiY / 96));
+        return new POINT(Dpi.ToPixel(this.X, dpiX), Dpi.ToPixel(this.Y, dpiY));
     }
 
     /// <summary>
@@ -214,15 +215,15 @@ public partial class DipRect
 
     public void FromRect(RECT rect, double dpiX, double dpiY)
     {
-        this.Left = rect.Left * 96d / dpiX;
-        this.Top = rect.Top * 96d / dpiY;
-        this.Right = rect.Right * 96d / dpiX;
-        this.Bottom = rect.Bottom * 96d / dpiY;
+        this.Left = Dpi.ToDip(rect.Left, dpiX);
+        this.Top = Dpi.ToDip(rect.Top, dpiY);
+        this.Right = Dpi.ToDip(rect.Right, dpiX);
+        this.Bottom = Dpi.ToDip(rect.Bottom, dpiY);
     }
 
     public RECT ToRect(double dpiX, double dpiY)
     {
-        return new RECT((int)(this.Left * dpiX / 96), (int)(this.Top * dpiY / 96), (int)(this.Right * dpiX / 96), (int)(this.Bottom * dpiY / 96));
+        return new RECT(Dpi.ToPixel(this.Left, dpiX), Dpi.ToPixel(this.Top, dpiY), Dpi.ToPixel(this.Right, dpiX), Dpi.ToPixel(this.Bottom, dpiY));
     }
 
     /// <summary>
@@ -235,8 +236,8 @@ public partial class DipRect
     {
         this.Left = rect.Left;
         this.Top = rect.Top;
-        this.Right = rect.Left + (((double)rect.Right - rect.Left) * 96d / dpiX);
-        this.Bottom = rect.Top + (((double)rect.Bottom - rect.Top) * 96d / dpiY);
+        this.Right = rect.Left + Dpi.ToDip((double)rect.Right - rect.Left, dpiX);
+        this.Bottom = rect.Top + Dpi.ToDip((double)rect.Bottom - rect.Top, dpiY);
     }
 
     /// <summary>
@@ -247,7 +248,7 @@ public partial class DipRect
     /// <returns>The native rectangle.</returns>
     public RECT ToRectWithPhysicalPosition(double dpiX, double dpiY)
     {
-        return new RECT((int)this.Left, (int)this.Top, (int)(this.Left + (this.Width * dpiX / 96)), (int)(this.Top + (this.Height * dpiY / 96)));
+        return new RECT((int)this.Left, (int)this.Top, Dpi.ToPixel(this.Width, dpiX, this.Left), Dpi.ToPixel(this.Height, dpiY, this.Top));
     }
 }
 

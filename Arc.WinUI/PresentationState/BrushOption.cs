@@ -25,7 +25,7 @@ public partial class BrushOption : ObservableObject
         this.ColorArgb = this.initialColorArgb;
     }
 
-    private int initialColorArgb;
+    private readonly int initialColorArgb;
     private SolidColorBrush? brush; // [ObservableProperty]
 
     [IgnoreMember]
@@ -38,11 +38,9 @@ public partial class BrushOption : ObservableObject
 
         set
         {
-            if (!global::System.Collections.Generic.EqualityComparer<SolidColorBrush>.Default.Equals(this.brush, value))
-            {
-                this.brush = value;
-                this.OnPropertyChanged(nameof(BrushOption.Brush));
-            }
+            this.ColorArgb = ColorToArgb(value.Color);
+            this.IsColorChanged = true;
+            this.SetProperty(ref this.brush, value);
         }
     }
 
@@ -62,7 +60,10 @@ public partial class BrushOption : ObservableObject
     {
         this.IsColorChanged = true;
         this.ColorArgb = ColorToArgb(color);
-        this.Brush = new SolidColorBrush(color);
+        if (this.brush?.Color != color)
+        {
+            this.SetProperty(ref this.brush, new SolidColorBrush(color), nameof(this.Brush));
+        }
     }
 
     public void Reset()
@@ -71,7 +72,10 @@ public partial class BrushOption : ObservableObject
         {
             this.IsColorChanged = false;
             this.ColorArgb = this.initialColorArgb;
-            this.Brush = new SolidColorBrush(ArgbToColor(this.ColorArgb));
+            if (this.brush is not null)
+            {
+                this.SetProperty(ref this.brush, null, nameof(this.Brush));
+            }
         }
     }
 

@@ -5,14 +5,10 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:StandardWinUI.PresentationState"
     xmlns:Arc="using:Arc.WinUI"
-    xmlns:Converters="using:Arc.WinUI.Converters"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <Page.Resources>
-        <Converters:InverseBoolConverter x:Key="InverseBoolConverter" />
-    </Page.Resources>
 
     <Grid Padding="12">
         <Grid.RowDefinitions>
@@ -20,7 +16,7 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <TextBlock Grid.Row="0" Text="{Arc:Stringer Key=Baibain.Enter}" Margin="10" />
+        <TextBlock Grid.Row="0" Text="{Arc:Stringer Key=State.Enter}" Margin="10" />
         <StackPanel Grid.Row="1" Orientation="Horizontal">
             <NumberBox x:Name="textBox1" Text="{x:Bind State.SourceText, Mode=TwoWay}" PlaceholderText="Number" Width="120" Margin="10"/>
             <Button Content="{Arc:Stringer Key=State.Button}" Command="{x:Bind State.MultiplyCommand}" Margin="10" />

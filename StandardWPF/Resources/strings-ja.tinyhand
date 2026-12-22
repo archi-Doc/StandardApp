@@ -55,3 +55,5 @@ ListView= // ListView
   Menu=
     Increment="増やす"
     Decrement="減らす"
+    IncrementTooltip="選択した項目のIdを増やします"
+    DecrementTooltip="選択した項目のIdを減らします"

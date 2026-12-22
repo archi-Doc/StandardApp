@@ -12,34 +12,13 @@ public class BoolToVisibilityConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, string language)
     {
-        bool b = value is true;
-
-        if (parameter != null)
-        { // Reverse conversion on any given parameter.
-            b = !b;
-        }
-
+        var b = (value is true) != (parameter is not null); // Reverse conversion on any given parameter.
         return b ? Visibility.Visible : Visibility.Collapsed;
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, string language)
     {
-        bool b;
-        if (value is Visibility visibility)
-        {
-            b = visibility == Visibility.Visible;
-        }
-        else
-        {
-            b = false;
-        }
-
-        if (parameter != null)
-        { // Reverse conversion on any given parameter.
-            b = !b;
-        }
-
-        return b;
+        return (value is Visibility.Visible) != (parameter is not null); // Reverse conversion on any given parameter.
     }
 }
 
@@ -50,23 +29,11 @@ public class InverseBoolConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, string language)
     {
-        bool b = value is true;
-
-        return !b;
+        return value is not true;
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, string language)
     {
-        bool b;
-        if (value is bool b2)
-        {
-            b = b2;
-        }
-        else
-        {
-            b = false;
-        }
-
-        return !b;
+        return value is not true;
     }
 }

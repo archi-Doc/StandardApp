@@ -29,10 +29,7 @@ public partial class BrushOption : BindableBase
 
     public BrushOption(Color initialColor)
     {
-        if (this.Brush == null)
-        {
-            this.Brush = new SolidColorBrush(initialColor);
-        }
+        this.brush = new SolidColorBrush(initialColor);
     }
 
     [IgnoreMember]
@@ -56,8 +53,11 @@ public partial class BrushOption : BindableBase
 
     public void SetColor(Color color)
     {
-        this.Brush = new SolidColorBrush(color);
         this.IsColorChanged = true;
+        if (this.Brush?.Color != color)
+        {
+            this.Brush = new SolidColorBrush(color);
+        }
     }
 
     [TinyhandOnDeserialized]
@@ -72,9 +72,9 @@ public partial class BrushOption : BindableBase
     [TinyhandOnSerializing]
     public void OnSerializing()
     { // Before data is saved.
-        if (this.Brush != null)
+        if (this.Brush is { Color: var color })
         {
-            this.ColorArgb = (this.Brush.Color.A << 24) | (this.Brush.Color.R << 16) | (this.Brush.Color.G << 8) | this.Brush.Color.B;
+            this.ColorArgb = (color.A << 24) | (color.R << 16) | (color.G << 8) | color.B;
         }
         else
         {

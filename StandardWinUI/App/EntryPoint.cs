@@ -20,8 +20,6 @@ public static partial class EntryPoint
 
     public static string DataDirectory { get; private set; } = string.Empty;
 
-    private static Mutex? appMutex = string.IsNullOrEmpty(App.MutexName) ? default : new(false, App.MutexName);
-
     /// <summary>
     /// The entry point of the application.
     /// </summary>
@@ -29,7 +27,7 @@ public static partial class EntryPoint
     [STAThread]
     private static void Main(string[] args)
     {
-        PrepareDataDirectory();
+        using var appMutex = string.IsNullOrEmpty(App.MutexName) ? null : new Mutex(false, App.MutexName);
         if (appMutex is not null &&
             UIHelper.TryActivateRunningInstance(appMutex))
         {
@@ -39,8 +37,9 @@ public static partial class EntryPoint
         AppUnit.Product? unit = default;
         try
         {
+            PrepareDataDirectory();
             WinRT.ComWrappersSupport.InitializeComWrappers();
-            XamlCheckProcessRequirements(); // If an exception occurs here, run the Package project or set WindowsAppSDKSelfContained to true.
+            XamlCheckProcessRequirements(); // If an exception occurs here, check that WindowsPackageType is None (the Windows App Runtime is required), or set WindowsAppSDKSelfContained to true.
             Application.Start(_ =>
             {
                 UIDispatcherQueue = DispatcherQueue.GetForCurrentThread();
@@ -51,7 +50,7 @@ public static partial class EntryPoint
                 unit = builder.Build();
                 var serviceProvider = unit.Context.ServiceProvider;
                 var app = serviceProvider.GetRequiredService<IApp>();
-                var application = app.GetApplication(); // Create an application instance.
+                app.GetApplication(); // Create an application instance.
             });
 
             Task.Run(async () =>
@@ -61,26 +60,22 @@ public static partial class EntryPoint
                     return;
                 }
 
-                if (unit.Context.ServiceProvider.GetService<CrystalControl>() is { } crystalControl)
+                try
                 {
-                    await crystalControl.StoreAndRip();
+                    if (unit.Context.ServiceProvider.GetService<CrystalControl>() is { } crystalControl)
+                    {
+                        await crystalControl.StoreAndRip();
+                    }
                 }
-
-                unit.Context.ExecutionRoot.RequestTermination();
-                await unit.Context.ExecutionRoot.WaitForTerminationAsync();
-                if (unit.Context.ServiceProvider.GetService<LogUnit>() is { } unitLogger)
+                finally
                 {
-                    await unitLogger.FlushAndTerminateAsync();
+                    await Arc.Internal.CommandRunner.ShutdownAsync(unit.Context);
                 }
             }).Wait();
         }
         finally
         {
-            if (appMutex is not null)
-            {
-                appMutex.ReleaseMutex();
-                appMutex.Close();
-            }
+            appMutex?.ReleaseMutex();
         }
     }
 

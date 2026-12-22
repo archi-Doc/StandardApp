@@ -1,8 +1,6 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
 using System;
-using System.Diagnostics;
-using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
@@ -76,132 +74,7 @@ public partial class NativeMethods
         SendMessage(hwnd, WM_SETICON, nint.Zero, nint.Zero);
     }
 
-    [DllImport("shell32.dll")]
-    internal static extern nint ILCombine(nint pidl1, nint pidl2);
-
-    [DllImport("shell32.dll")]
-    internal static extern void ILFree(nint pidl);
-
-    [DllImport("shell32.dll")]
-    internal static extern uint SHGetNameFromIDList(nint pidl, SIGDN sigdnName, [Out, MarshalAs(UnmanagedType.LPWStr)] out string str);
-
-    [DllImport("shell32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    internal static extern bool SHGetPathFromIDListW(nint pidl, [MarshalAs(UnmanagedType.LPTStr)] StringBuilder pszPath);
-
-    [DllImport("kernel32.dll")]
-    internal static extern EXECUTION_STATE SetThreadExecutionState(EXECUTION_STATE esFlags);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    internal static extern nint GetCurrentProcess();
-
-    [DllImport("advapi32.dll", SetLastError = true)]
-    internal static extern bool OpenProcessToken(nint processHandle, uint desiredAccess, out nint tokenHandle);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    internal static extern bool CloseHandle(nint hObject);
-
-    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Auto)]
-    internal static extern bool LookupPrivilegeValue(string? lpSystemName, string lpName, out long lpLuid);
-
-    [StructLayout(LayoutKind.Sequential, Pack = 1)]
-    internal struct TOKEN_PRIVILEGES
-    {
-        public int PrivilegeCount;
-        public long Luid;
-        public int Attributes;
-    }
-
-    [DllImport("advapi32.dll", SetLastError = true)]
-    internal static extern bool AdjustTokenPrivileges(nint tokenHandle, bool disableAllPrivileges, ref TOKEN_PRIVILEGES newState, int bufferLength, nint previousState, nint returnLength);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    internal static extern bool ExitWindowsEx(ExitWindows uFlags, int dwReason);
-
-    internal static void AdjustToken()
-    {
-        const uint TOKEN_ADJUST_PRIVILEGES = 0x20;
-        const uint TOKEN_QUERY = 0x8;
-        const int SE_PRIVILEGE_ENABLED = 0x2;
-        const string SE_SHUTDOWN_NAME = "SeShutdownPrivilege";
-
-        if (Environment.OSVersion.Platform != PlatformID.Win32NT)
-        {
-            return;
-        }
-
-        nint procHandle = GetCurrentProcess();
-
-        nint tokenHandle;
-        OpenProcessToken(procHandle, TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, out tokenHandle);
-        TOKEN_PRIVILEGES tp = default(TOKEN_PRIVILEGES);
-        tp.Attributes = SE_PRIVILEGE_ENABLED;
-        tp.PrivilegeCount = 1;
-        LookupPrivilegeValue(null, SE_SHUTDOWN_NAME, out tp.Luid);
-        AdjustTokenPrivileges(tokenHandle, false, ref tp, 0, nint.Zero, nint.Zero);
-
-        CloseHandle(tokenHandle);
-    }
-
-    internal enum SIGDN : uint
-    {
-        NORMALDISPLAY = 0x00000000,
-        PARENTRELATIVEPARSING = 0x80018001,
-        DESKTOPABSOLUTEPARSING = 0x80028000,
-        PARENTRELATIVEEDITING = 0x80031001,
-        DESKTOPABSOLUTEEDITING = 0x8004c000,
-        FILESYSPATH = 0x80058000,
-        URL = 0x80068000,
-        PARENTRELATIVEFORADDRESSBAR = 0x8007c001,
-        PARENTRELATIVE = 0x80080001,
-        PARENTRELATIVEFORUI = 0x80094001,
-    }
-
-    internal static string[]? GetPathFromIDList(System.Windows.IDataObject dataObject)
-    {
-        string[]? result = null;
-        if (dataObject.GetData(Arc.WinAPI.ClipboardFormats.SHELL_IDLIST_STRING) is not MemoryStream data)
-        {
-            return result;
-        }
-
-        var b = data.ToArray();
-        nint p = Marshal.AllocHGlobal(b.Length);
-        try
-        {
-            Marshal.Copy(b, 0, p, b.Length);
-
-            // Get number of items.
-            var cidl = (uint)Marshal.ReadInt32(p);
-            result = new string[cidl];
-
-            // Get parent folder.
-            int offset = sizeof(uint);
-            nint parentpidl = nint.Add(p, Marshal.ReadInt32(p, offset));
-            SIGDN sigdn = SIGDN.DESKTOPABSOLUTEPARSING;
-
-            // SHGetNameFromIDList(parentpidl, sigdn, out ts);
-
-            // Get subitems.
-            for (int n = 0; n < cidl; ++n)
-            {
-                offset += sizeof(uint);
-                nint relpidl = nint.Add(p, Marshal.ReadInt32(p, offset));
-                nint abspidl = ILCombine(parentpidl, relpidl);
-                SHGetNameFromIDList(abspidl, sigdn, out result[n]);
-                ILFree(abspidl);
-            }
-        }
-        finally
-        {
-            Marshal.FreeHGlobal(p);
-        }
-
-        return result;
-    }
-
-    [DllImport("shell32.dll")]
-    internal static extern nint ShellExecute(nint hwnd, string lpOperation, string lpFile, string lpParameters, string lpDirectory, ShowCommands nShowCmd);
+    // SHGetNameFromIDList(parentpidl, sigdn, out ts);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     internal static extern nint MonitorFromWindow(nint hwnd, MonitorDefaultTo dwFlags);
@@ -238,33 +111,6 @@ public partial class NativeMethods
     }
 
     /// <summary>
-    /// Get the process with the same process name and the same module name.
-    /// </summary>
-    /// <returns>Process.</returns>
-    internal static Process? GetPreviousProcess()
-    {
-        Process curProcess = Process.GetCurrentProcess();
-        Process[] allProcesses = Process.GetProcessesByName(curProcess.ProcessName);
-
-        foreach (Process checkProcess in allProcesses)
-        {
-            // 自分自身のプロセスIDは無視する
-            if (checkProcess.Id != curProcess.Id)
-            {
-                // プロセスのフルパス名を比較して同じアプリケーションか検証
-                if (string.Compare(checkProcess.MainModule?.FileName, curProcess.MainModule?.FileName, true) == 0)
-                {
-                    // 同じフルパス名のプロセスを取得
-                    return checkProcess;
-                }
-            }
-        }
-
-        // 同じアプリケーションのプロセスが見つからない！
-        return null;
-    }
-
-    /// <summary>
     /// Brings the window into the foreground and activates the window.
     /// </summary>
     internal static void ActivateWindow(nint hWnd)
@@ -274,17 +120,7 @@ public partial class NativeMethods
             return;
         }
 
-        if (!IsWindowVisible(hWnd))
-        {
-            SendMessage(hWnd, 0x0018 /*WM_SHOWWINDOW*/, nint.Zero, (nint)3 /*SW_PARENTOPENING*/);
-            ShowWindowAsync(hWnd, (int)ShowCommands.SW_SHOW);
-        }
-
-        if (IsIconic(hWnd))
-        {
-            ShowWindowAsync(hWnd, (int)ShowCommands.SW_RESTORE);
-        }
-
+        ShowAndRestoreWindow(hWnd);
         SetForegroundWindow(hWnd);
     }
 
@@ -295,16 +131,7 @@ public partial class NativeMethods
             return;
         }
 
-        if (!IsWindowVisible(hWnd))
-        {
-            SendMessage(hWnd, 0x0018 /*WM_SHOWWINDOW*/, nint.Zero, (nint)3 /*SW_PARENTOPENING*/);
-            ShowWindowAsync(hWnd, (int)ShowCommands.SW_SHOW);
-        }
-
-        if (IsIconic(hWnd))
-        { // Restore the window if iconic.
-            ShowWindowAsync(hWnd, (int)ShowCommands.SW_RESTORE);
-        }
+        ShowAndRestoreWindow(hWnd);
 
         // Get a window handle of the foreground window.
         nint forehWnd = GetForegroundWindow();
@@ -381,7 +208,7 @@ public partial class NativeMethods
                        2) the window class name starts with HwndWrapper (WPF specific)
                        3) the window has WS_EX_APPWINDOW style */
 
-                    if (title == text && className.StartsWith("HwndWrapper") && IsApplicationWindow(hWnd))
+                    if (title == text && className.StartsWith("HwndWrapper", StringComparison.Ordinal) && IsApplicationWindow(hWnd))
                     {
                         result = hWnd;
                         return false;
@@ -395,63 +222,6 @@ public partial class NativeMethods
         EnumDesktopWindows(nint.Zero, enumerateHandle, 0);
 
         return result;
-    }
-
-    internal static void SendKey(VirtualKeyCode keyCode)
-    {
-        INPUT[] input = new INPUT[2];
-
-        input[0].Type = (uint)InputType.Keyboard;
-        input[0].Data.Keyboard = new KEYBDINPUT
-        {
-            KeyCode = (ushort)keyCode,
-            Scan = 0,
-            Flags = IsExtendedKey(keyCode) ? (uint)KeyboardFlag.ExtendedKey : 0,
-            Time = 0,
-            ExtraInfo = nint.Zero,
-        };
-
-        input[1].Type = (uint)InputType.Keyboard;
-        input[1].Data.Keyboard = new KEYBDINPUT
-        {
-            KeyCode = (ushort)keyCode,
-            Scan = 0,
-            Flags = (IsExtendedKey(keyCode) ? (uint)KeyboardFlag.ExtendedKey : 0) | (uint)KeyboardFlag.KeyUp,
-            Time = 0,
-            ExtraInfo = nint.Zero,
-        };
-
-        var result = SendInput(2, input, Marshal.SizeOf(typeof(INPUT)));
-    }
-
-    internal static bool IsExtendedKey(VirtualKeyCode keyCode)
-    {
-        if (keyCode == VirtualKeyCode.MENU ||
-            keyCode == VirtualKeyCode.LMENU ||
-            keyCode == VirtualKeyCode.RMENU ||
-            keyCode == VirtualKeyCode.CONTROL ||
-            keyCode == VirtualKeyCode.RCONTROL ||
-            keyCode == VirtualKeyCode.INSERT ||
-            keyCode == VirtualKeyCode.DELETE ||
-            keyCode == VirtualKeyCode.HOME ||
-            keyCode == VirtualKeyCode.END ||
-            keyCode == VirtualKeyCode.PRIOR ||
-            keyCode == VirtualKeyCode.NEXT ||
-            keyCode == VirtualKeyCode.RIGHT ||
-            keyCode == VirtualKeyCode.UP ||
-            keyCode == VirtualKeyCode.LEFT ||
-            keyCode == VirtualKeyCode.DOWN ||
-            keyCode == VirtualKeyCode.NUMLOCK ||
-            keyCode == VirtualKeyCode.CANCEL ||
-            keyCode == VirtualKeyCode.SNAPSHOT ||
-            keyCode == VirtualKeyCode.DIVIDE)
-        {
-            return true;
-        }
-        else
-        {
-            return false;
-        }
     }
 
     /// <summary>
@@ -470,18 +240,6 @@ public partial class NativeMethods
         ScreenToClient(hwnd, ref p);
         return new Point(p.X, p.Y);*/
     }
-
-    [DllImport("kernel32.dll")]
-    internal static extern nint LoadLibrary(string lpFileName);
-
-    [DllImport("kernel32.dll")]
-    internal static extern nint GetProcAddress(nint hModule, string lpProcName);
-
-    [DllImport("kernel32.dll")]
-    internal static extern bool FreeLibrary(nint hLibModule);
-
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-    internal static extern int SHFileOperation([In] ref SHFILEOPSTRUCT lpFileOp);
 
     // 外部プロセスのメイン・ウィンドウを起動するためのWin32 API
     [DllImport("user32.dll")]
@@ -517,10 +275,10 @@ public partial class NativeMethods
     [DllImport("kernel32.dll")]
     internal static extern uint GetCurrentThreadId();
 
-    [DllImport("user32.dll")]
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     internal static extern uint GetWindowTextLength(nint hWnd);
 
-    [DllImport("user32.dll")]
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     internal static extern uint GetWindowText(nint hWnd, StringBuilder lpString, uint nMaxCount);
 
     internal static bool IsApplicationWindow(nint hWnd)
@@ -530,14 +288,6 @@ public partial class NativeMethods
 
     [DllImport("user32.dll", CharSet = CharSet.Auto)]
     internal static extern bool GetClassName(nint hWnd, StringBuilder lpClassName, int nMaxCount);
-
-    // キー操作、マウス操作をシミュレート(擬似的に操作する)
-    [DllImport("user32.dll", SetLastError = true)]
-    internal static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbsize);
-
-    // 仮想キーコードをスキャンコードに変換
-    [DllImport("user32.dll", EntryPoint = "MapVirtualKeyA")]
-    internal static extern int MapVirtualKey(int wCode, int wMapType);
 
     [DllImport("user32.dll")]
     internal static extern void GetCursorPos(out NativeCursorPoint pt);
@@ -574,6 +324,20 @@ public partial class NativeMethods
     private const int HWND_NOTOPMOST = -2;
 
     private const uint WM_SETICON = 0x0080;
+
+    private static void ShowAndRestoreWindow(nint hWnd)
+    {
+        if (!IsWindowVisible(hWnd))
+        {
+            SendMessage(hWnd, 0x0018 /*WM_SHOWWINDOW*/, nint.Zero, (nint)3 /*SW_PARENTOPENING*/);
+            ShowWindowAsync(hWnd, (int)ShowCommands.SW_SHOW);
+        }
+
+        if (IsIconic(hWnd))
+        { // Restore the window if iconic.
+            ShowWindowAsync(hWnd, (int)ShowCommands.SW_RESTORE);
+        }
+    }
 
     [DllImport("user32.dll", EntryPoint = "SystemParametersInfo", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -700,59 +464,10 @@ public struct SHFILEOPSTRUCT
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
 public struct NativeCursorPoint
-{
-    public uint X;
-    public uint Y;
-}
-
-internal struct INPUT
-{
-    public uint Type; // 0:mouse, 1:keyboard, 2:hardware
-    public MOUSEKEYBDHARDWAREINPUT Data;
-}
-
-[StructLayout(LayoutKind.Explicit)]
-internal struct MOUSEKEYBDHARDWAREINPUT
-{
-    [FieldOffset(0)]
-    public MOUSEINPUT Mouse;
-
-    [FieldOffset(0)]
-    public KEYBDINPUT Keyboard;
-
-    [FieldOffset(0)]
-    public HARDWAREINPUT Hardware;
-}
-
-#pragma warning disable CS0649
-
-internal struct HARDWAREINPUT
-{
-    public uint Msg;
-    public ushort ParamL;
-    public ushort ParamH;
-}
-
-internal struct KEYBDINPUT
-{
-    public ushort KeyCode;
-    public ushort Scan;
-    public uint Flags;
-    public uint Time;
-    public nint ExtraInfo;
-}
-
-internal struct MOUSEINPUT
-{
+{// Signed: the coordinates are negative on monitors located to the left of or above the primary monitor.
     public int X;
     public int Y;
-    public uint MouseData;
-    public uint Flags;
-    public uint Time;
-    public nint ExtraInfo;
 }
-
-#pragma warning restore CS0649
 
 public enum InputType : uint
 {

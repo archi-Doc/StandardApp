@@ -1,6 +1,6 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
-using System.Collections.Generic;
+using Arc.Internal;
 using Microsoft.UI.Xaml.Controls;
 
 namespace Arc.WinUI;
@@ -10,22 +10,9 @@ namespace Arc.WinUI;
 /// </summary>
 public static class Stringer
 {
-    private static object syncStringerObject = new();
-    private static LinkedList<StringerObject> stringerObjects = new LinkedList<StringerObject>();
-    private static GCCountChecker extensionObjectChecker = new GCCountChecker(16);
-
-    private record class StringerObject(WeakReference TargetObject, object? TargetProperty, string Key);
-
     public static void Register(object targetObject, object? targetProperty, string key)
     {
-        lock (syncStringerObject)
-        {
-            stringerObjects.AddLast(new StringerObject(new WeakReference(targetObject), targetProperty, key));
-            if (extensionObjectChecker.Check())
-            {
-                Clean();
-            }
-        }
+        LocalizationTargets.Register(targetObject, targetProperty, key);
     }
 
     /// <summary>
@@ -36,74 +23,44 @@ public static class Stringer
     public static void Refresh()
     {
         // GC.Collect();
-        lock (syncStringerObject)
-        {
-            LinkedListNode<StringerObject>? node, nextNode;
-            node = stringerObjects.First;
-            while (node is not null)
-            {
-                nextNode = node.Next;
-
-                if (node.Value.TargetObject?.Target is not { } target)
-                {// Garbage collected.
-                    stringerObjects.Remove(node);
-                    node = nextNode;
-                    continue;
-                }
-
-                /*if (target is DependencyObject dependencyObject)
-               {
-                   if (x.TargetProperty is DependencyProperty dependencyProperty)
-                   {
-                       dependencyObject.SetValue(dependencyProperty, HashedString.GetOrIdentifier(x.Key));
-                   }
-                   else if (x.TargetProperty is ProvideValueTargetProperty provideValueTargetProperty)
-                   {// .....
-                   }
-               }*/
-
-                var st = HashedString.GetOrIdentifier(node.Value.Key);
-                if (target is TextBlock textBlock)
-                {// TextBlock
-                    textBlock.Text = st;
-                }
-                else if (target is MenuFlyoutItem menuFlyoutItem)
-                {
-                    menuFlyoutItem.Text = st;
-                }
-                else if (target is NavigationViewItem navigationViewItem)
-                {
-                    navigationViewItem.Content = st;
-                }
-                else if (target is StringerBindingSource stringerBindingSource)
-                { // StringerBindingSource
-                    stringerBindingSource.NotifyLanguageChanged();
-                }
-                else if (target is Button button)
-                {
-                    button.Content = st;
-                }
-
-                node = nextNode;
-            }
-        }
+        LocalizationTargets.Refresh(UpdateTarget);
     }
 
-    private static void Clean()
+    private static void UpdateTarget(object target, object? property, string? key)
     {
-        LinkedListNode<StringerObject>? node, nextNode;
-        node = stringerObjects.First;
-        while (node != null)
-        {
-            nextNode = node.Next;
-            if (node.Value.TargetObject.Target == null)
-            {
-                /* if (x.Value.TargetProperty != null) gl.Trace("_StringerClean: removed (target object)");
-                else gl.Trace("_StringerClean: removed (StringerBindingSource)"); */
-                stringerObjects.Remove(node);
-            }
+        /*if (target is DependencyObject dependencyObject)
+       {
+           if (x.TargetProperty is DependencyProperty dependencyProperty)
+           {
+               dependencyObject.SetValue(dependencyProperty, HashedString.GetOrIdentifier(x.Key));
+           }
+           else if (x.TargetProperty is ProvideValueTargetProperty provideValueTargetProperty)
+           {// .....
+           }
+       }*/
 
-            node = nextNode;
+        if (target is StringerBindingSource stringerBindingSource)
+        { // StringerBindingSource
+            stringerBindingSource.NotifyLanguageChanged();
         }
+        else if (key is not null)
+        {
+            var st = HashedString.GetOrIdentifier(key);
+            if (target is TextBlock textBlock)
+            {// TextBlock
+                textBlock.Text = st;
+            }
+            else if (target is MenuFlyoutItem menuFlyoutItem)
+            {
+                menuFlyoutItem.Text = st;
+            }
+            else if (target is ContentControl contentControl and (NavigationViewItem or Button))
+            {
+                contentControl.Content = st;
+            }
+        }
+
+        /* if (x.Value.TargetProperty != null) gl.Trace("_StringerClean: removed (target object)");
+        else gl.Trace("_StringerClean: removed (StringerBindingSource)"); */
     }
 }

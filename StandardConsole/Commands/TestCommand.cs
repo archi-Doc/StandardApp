@@ -39,20 +39,10 @@ public class TestCommand : ISimpleCommand<TestOptions>
         this.consoleService.WriteLine("Test command:", ConsoleColor.Red);
         Console.WriteLine($"Number is {options.Number}");
 
-        var c = new ThreadCore(this.root, parameter =>
+        if (!await this.root.TryDelay(Math.Max(options.Number, Timeout.Infinite), cancellationToken))
         {
-            var core = (ThreadCore)parameter!;
-            try
-            {
-                Task.Delay(options.Number, core.CancellationToken).Wait();
-            }
-            catch
-            {
-                this.logger.GetWriter()?.Write("canceled");
-            }
-        });
-
-        await c.WaitForTerminationAsync();
+            this.logger.GetWriter()?.Write("canceled");
+        }
     }
 
     private readonly ILogger logger;

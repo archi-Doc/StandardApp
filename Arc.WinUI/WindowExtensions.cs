@@ -1,6 +1,5 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -34,6 +33,11 @@ public static class WindowExtensions
     /// <returns>A task that represents the asynchronous operation. The task result contains the dialog result.</returns>
     public static async Task<RadioResult<ContentDialogResult>> ShowMessageDialogAsync(this Window window, string title, string content, string primaryButtonText, string? cancelButtonText = default, string? secondaryButtonText = default, CancellationToken cancellationToken = default)
     {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return new(ContentDialogResult.None);
+        }
+
         var dialogLock = DialogLocks.GetValue(window, static _ => new SemaphoreSlim(1, 1));
         try
         {
@@ -84,7 +88,6 @@ public static class WindowExtensions
             var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(window);
             Arc.Internal.WinAPI.GetMonitorDpi(hwnd, out var dpiX, out var dpiY);
             var wp = windowPlacement.ToWindowPlacementWithPhysicalPosition(dpiX, dpiY);
-            wp.length = System.Runtime.InteropServices.Marshal.SizeOf(typeof(Arc.WinUI.NativeWindowPlacement));
             wp.flags = 0;
             wp.showCmd = wp.showCmd == Arc.WinUI.ShowCommand.SHOWMAXIMIZED ? Arc.WinUI.ShowCommand.SHOWMAXIMIZED : Arc.WinUI.ShowCommand.SHOWNORMAL;
             Arc.Internal.WinAPI.SetWindowPlacement(hwnd, ref wp);
@@ -116,14 +119,13 @@ public static class WindowExtensions
     {
         try
         {
-            var assembly = Assembly.GetEntryAssembly();
-            if (assembly is null)
+            var moduleHandle = Arc.Internal.WinAPI.GetModuleHandle((nint)0);
+            var iconHandle = Arc.Internal.WinAPI.LoadImage(moduleHandle, "#32512", WinAPI.ImageType.Icon, 16, 16, WinAPI.LR_SHARED); // ApplicationIcon
+            if (iconHandle == 0)
             {
                 return;
             }
 
-            var moduleHandle = Arc.Internal.WinAPI.GetModuleHandle((nint)0);
-            var iconHandle = Arc.Internal.WinAPI.LoadImage(moduleHandle, "#32512", WinAPI.ImageType.Icon, 16, 16, 0); // ApplicationIcon
             var iconId = Microsoft.UI.Win32Interop.GetIconIdFromIcon(iconHandle);
 
             window.AppWindow.SetIcon(iconId);
@@ -155,7 +157,12 @@ public static class WindowExtensions
 
     private static async Task<RadioResult<ContentDialogResult>> ShowMessageDialogCoreAsync(Window window, string title, string content, string primaryButtonText, string? cancelButtonText, string? secondaryButtonText, CancellationToken cancellationToken)
     {
-        var dialog = new ContentDialog() { XamlRoot = window.Content.XamlRoot };
+        if (window.Content?.XamlRoot is not { } root || cancellationToken.IsCancellationRequested)
+        {
+            return new(ContentDialogResult.None);
+        }
+
+        var dialog = new ContentDialog() { XamlRoot = root };
         if (window.Content is FrameworkElement element)
         {
             dialog.RequestedTheme = element.RequestedTheme;
@@ -171,22 +178,10 @@ public static class WindowExtensions
 
         dialog.Title = title;
 
-        if (!string.IsNullOrEmpty(primaryButtonText))
+        dialog.PrimaryButtonText = string.IsNullOrEmpty(primaryButtonText) ? OkText : primaryButtonText;
+        if (cancelButtonText is not null)
         {
-            dialog.PrimaryButtonText = primaryButtonText;
-        }
-        else
-        {
-            dialog.PrimaryButtonText = OkText;
-        }
-
-        if (cancelButtonText == string.Empty)
-        {
-            dialog.CloseButtonText = CancelText;
-        }
-        else if (cancelButtonText is not null)
-        {
-            dialog.CloseButtonText = cancelButtonText;
+            dialog.CloseButtonText = cancelButtonText.Length == 0 ? CancelText : cancelButtonText;
         }
 
         if (!string.IsNullOrEmpty(secondaryButtonText))
@@ -194,28 +189,18 @@ public static class WindowExtensions
             dialog.SecondaryButtonText = secondaryButtonText;
         }
 
-        var dialogTask = dialog.ShowAsync(ContentDialogPlacement.InPlace);
+        var dialogTask = dialog.ShowAsync(ContentDialogPlacement.InPlace).AsTask(); // AsTask() can be called only once per operation.
         WinAPI.SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(window));
 
-        ContentDialogResult result;
         try
         {
-            result = await dialogTask.AsTask().WaitAsync(cancellationToken);
+            return new(await dialogTask.WaitAsync(cancellationToken));
         }
-        catch
-        {
+        catch (OperationCanceledException)
+        {// Close the dialog and wait until it is actually closed, since only one dialog can be open at a time.
             dialog.Hide();
-            try
-            {
-                await dialogTask.AsTask();
-            }
-            catch (OperationCanceledException)
-            {
-            }
-
-            result = ContentDialogResult.None;
+            await ((Task)dialogTask).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+            return new(ContentDialogResult.None);
         }
-
-        return new(result);
     }
 }

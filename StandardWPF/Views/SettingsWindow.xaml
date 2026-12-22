@@ -7,7 +7,7 @@
         xmlns:Arc="clr-namespace:Arc.WPF"
         mc:Ignorable="d"
         Title="{Arc:Stringer Settings.Title}" ResizeMode="NoResize" SizeToContent="WidthAndHeight"
-        SourceInitialized="Window_SourceInitialized" KeyDown="Window_KeyDown">
+        SourceInitialized="Window_SourceInitialized">
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>

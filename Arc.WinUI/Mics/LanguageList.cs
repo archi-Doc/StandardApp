@@ -24,9 +24,14 @@ public static class LanguageList
     {
         get
         {
+            if (languageToIdentifier is { } snapshot)
+            {
+                return snapshot;
+            }
+
             lock (SyncObject)
             {
-                return languageToIdentifier ??= languageToIdentifierDictionary.ToFrozenDictionary();
+                return languageToIdentifier ??= LanguageToIdentifierDictionary.ToFrozenDictionary();
             }
         }
     }
@@ -38,19 +43,24 @@ public static class LanguageList
     {
         get
         {
+            if (identifierToLanguage is { } snapshot)
+            {
+                return snapshot;
+            }
+
             lock (SyncObject)
             {
-                return identifierToLanguage ??= identifierToLanguageDictionary.ToFrozenDictionary();
+                return identifierToLanguage ??= IdentifierToLanguageDictionary.ToFrozenDictionary();
             }
         }
     }
 
     private static readonly object SyncObject = new();
 
-    private static FrozenDictionary<string, string>? languageToIdentifier;
-    private static FrozenDictionary<string, string>? identifierToLanguage;
-    private static Dictionary<string, string> languageToIdentifierDictionary = new();
-    private static Dictionary<string, string> identifierToLanguageDictionary = new();
+    private static readonly Dictionary<string, string> LanguageToIdentifierDictionary = new();
+    private static readonly Dictionary<string, string> IdentifierToLanguageDictionary = new();
+    private static volatile FrozenDictionary<string, string>? languageToIdentifier;
+    private static volatile FrozenDictionary<string, string>? identifierToLanguage;
 
     /// <summary>
     /// Adds a language and its identifier to the language list.
@@ -67,18 +77,18 @@ public static class LanguageList
 
         lock (SyncObject)
         {
-            if (languageToIdentifierDictionary.ContainsKey(language))
+            if (LanguageToIdentifierDictionary.ContainsKey(language))
             {
                 throw new ArgumentException("The language is already registered.", nameof(language));
             }
 
-            if (identifierToLanguageDictionary.ContainsKey(identifier))
+            if (IdentifierToLanguageDictionary.ContainsKey(identifier))
             {
                 throw new ArgumentException("The identifier is already registered.", nameof(identifier));
             }
 
-            languageToIdentifierDictionary.Add(language, identifier);
-            identifierToLanguageDictionary.Add(identifier, language);
+            LanguageToIdentifierDictionary.Add(language, identifier);
+            IdentifierToLanguageDictionary.Add(identifier, language);
             languageToIdentifier = null;
             identifierToLanguage = null;
         }

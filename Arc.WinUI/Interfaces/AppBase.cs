@@ -47,11 +47,7 @@ public abstract class AppBase : IApp
     public T GetAndPrepareState<T>(FrameworkElement element)
         where T : class, IState
     {
-        if (this.serviceProvider.GetService(typeof(T)) is not T state)
-        {
-            throw new ArgumentException($"{typeof(T)} needs to be registered in Configure within AppUnit.cs.");
-        }
-
+        var state = this.GetService<T>();
         element.Loaded += (sender, e) => state.RestoreState();
         element.Unloaded += (sender, e) => state.StoreState();
 

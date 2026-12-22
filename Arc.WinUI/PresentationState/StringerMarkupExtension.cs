@@ -74,6 +74,8 @@ public class StringerExtension : MarkupExtension
 /// </summary>
 public class StringerBindingSource : INotifyPropertyChanged
 {
+    private static readonly PropertyChangedEventArgs ValueChangedEventArgs = new(nameof(Value));
+
     public object? Value => HashedString.GetOrIdentifier(this.key);
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -91,7 +93,7 @@ public class StringerBindingSource : INotifyPropertyChanged
     /// </summary>
     public void NotifyLanguageChanged()
     {
-        this.PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Value"));
+        this.PropertyChanged?.Invoke(this, ValueChangedEventArgs);
     }
 }
 

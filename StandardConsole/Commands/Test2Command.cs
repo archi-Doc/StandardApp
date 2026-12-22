@@ -13,8 +13,9 @@ namespace StandardConsole;
 [SimpleCommand("test2")]
 public class Test2Command : ISimpleCommand
 {
-    public async Task Execute(string[] args, CancellationToken cancellationToken)
+    public Task Execute(string[] args, CancellationToken cancellationToken)
     {
         Console.WriteLine("Test command2:");
+        return Task.CompletedTask;
     }
 }

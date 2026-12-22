@@ -55,3 +55,5 @@ ListView = // ListView
   Menu =
     Increment = "increment"
     Decrement = "decrement"
+    IncrementTooltip = "Increment the Id of the selected item."
+    DecrementTooltip = "Decrement the Id of the selected item."

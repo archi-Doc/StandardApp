@@ -22,7 +22,7 @@ public partial class MessagePageState : ObservableObject, IState
     [RelayCommand]
     private async Task ShowSampleDialog()
     {
-        var r = await this.messageDialogService.ShowAsync(string.Empty, "Like or Love?", "Like", "Love");
+        var r = await this.messageDialogService.ShowAsync(string.Empty, "Like or Love?", "Like", secondaryButtonText: "Love");
         if (!r.TryGetFirst(out var result))
         {
             return;
@@ -32,7 +32,7 @@ public partial class MessagePageState : ObservableObject, IState
         {
             await this.messageDialogService.ShowAsync(string.Empty, "Hikaru-chan...", string.Empty);
         }
-        else
+        else if (result == ContentDialogResult.Secondary)
         {
             await this.messageDialogService.ShowAsync(string.Empty, "Ooh, Ayukawa.", string.Empty);
         }

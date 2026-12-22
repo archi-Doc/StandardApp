@@ -20,7 +20,7 @@ public sealed partial class SettingsPage : Page
             this.AddLanguage(x.Key, x.Value);
         }
 
-        double[] viewScales = [0.50d, 0.60d, 0.67d, 0.75d, 0.80d, 0.90d, 1.00d, 1.10d, 1.25d, 1.50d, 1.75d, 2.00d,];
+        ReadOnlySpan<double> viewScales = [0.50d, 0.60d, 0.67d, 0.75d, 0.80d, 0.90d, 1.00d, 1.10d, 1.25d, 1.50d, 1.75d, 2.00d,];
         foreach (var x in viewScales)
         {
             this.AddViewScale(x);
@@ -40,7 +40,6 @@ public sealed partial class SettingsPage : Page
         {
             // DataContext = this.ViewModel,
             Text = text, // $"{{Arc:Stringer Key=Settings.Language}}",
-            Tag = language,
             Command = this.State.SelectLanguageCommand,
             CommandParameter = language,
         };

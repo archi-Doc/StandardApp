@@ -4,11 +4,11 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
-using System.Linq;
 using System.Windows;
 using System.Windows.Data;
 using System.Windows.Markup;
 using Application;
+using Arc.Internal;
 using Tinyhand;
 
 #pragma warning disable SA1201 // Elements should appear in the correct order
@@ -110,6 +110,8 @@ public class StringerBindingExtension : MarkupExtension
 /// </summary>
 public class StringerBindingSource : INotifyPropertyChanged
 {
+    private static readonly PropertyChangedEventArgs ValueChangedEventArgs = new(nameof(Value));
+
     private string key;
 
     public StringerBindingSource(string key)
@@ -127,7 +129,7 @@ public class StringerBindingSource : INotifyPropertyChanged
     /// </summary>
     public void NotifyCultureChanged()
     {
-        this.PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Value"));
+        this.PropertyChanged?.Invoke(this, ValueChangedEventArgs);
     }
 }
 
@@ -218,19 +220,7 @@ public class FormatExtension : MarkupExtension
 
             try
             {
-                switch (values.Length)
-                {
-                    case 1:
-                        return format;
-                    case 2:
-                        return string.Format(culture, format, values[1]);
-                    case 3:
-                        return string.Format(culture, format, values[1], values[2]);
-                    case 4:
-                        return string.Format(culture, format, values[1], values[2], values[3]);
-                    default:
-                        return string.Format(culture, format, values.Skip(1).ToArray());
-                }
+                return values.Length == 1 ? format : string.Format(culture, format, new ReadOnlySpan<object?>(values, 1, values.Length - 1));
             }
             catch (FormatException)
             {
@@ -286,10 +276,6 @@ public class GCCountChecker
 /// </summary>
 public static class Stringer
 { // toolset
-    private static object extensionObjectsCS = new object(); // 同期オブジェクト
-    private static LinkedList<StringerExtensionObject> extensionObjects = new LinkedList<StringerExtensionObject>();
-    private static GCCountChecker extensionObjectChecker = new GCCountChecker(16); // 16回に1回の頻度でチェック（使用されなくなったオブジェクトを解放する）。
-
     // StringerExtensionObject: StringerExtensionのオブジェクトの更新用
 
     /// <summary>
@@ -317,14 +303,7 @@ public static class Stringer
     /// <param name="key">The string identifier.</param>
     public static void Register(object targetObject, object? targetProperty, string? key)
     { // ExtensionObjectを追加する。マークアップ拡張から呼ばれる。
-        lock (extensionObjectsCS)
-        {
-            extensionObjects.AddLast(new StringerExtensionObject(new WeakReference(targetObject), targetProperty, key));
-            if (extensionObjectChecker.Check())
-            {
-                Clean();
-            }
-        }
+        LocalizationTargets.Register(targetObject, targetProperty, key);
     }
 
     /// <summary>
@@ -335,81 +314,44 @@ public static class Stringer
         App.ExecuteOrEnqueueOnUI(() =>
         {
             // GC.Collect();
-            lock (extensionObjectsCS)
-            {
-                foreach (var x in extensionObjects)
-                {
-                    object? target = x.TargetObject?.Target;
-                    if (target != null)
-                    {
-                        if (x.TargetProperty != null)
-                        { // target object
-                            if (x.TargetProperty is DependencyProperty)
-                            {
-                                DependencyObject? obj = target as DependencyObject;
-                                DependencyProperty? prop = x.TargetProperty as DependencyProperty;
-                                Action updateAction = () =>
-                                {
-                                    if (obj != null && x.Key != null)
-                                    {
-                                        obj.SetValue(prop, HashedString.GetOrIdentifier(x.Key));
-                                    }
-                                };
-
-                                // Check whether the target object can be accessed from the
-                                // current thread, and use Dispatcher.Invoke if it can't
-                                if (obj != null)
-                                {
-                                    if (obj.CheckAccess())
-                                    {
-                                        updateAction();
-                                    }
-                                    else
-                                    {
-                                        obj.Dispatcher.Invoke(updateAction);
-                                    }
-                                }
-                            }
-                            else
-                            {
-                                System.Reflection.PropertyInfo? prop = x.TargetProperty as System.Reflection.PropertyInfo;
-                                if (prop != null && x.Key != null)
-                                {
-                                    prop.SetValue(target, HashedString.GetOrIdentifier(x.Key));
-                                }
-                            }
-                        }
-                        else
-                        { // StringerBindingSource
-                            var s = (StringerBindingSource)target;
-                            s.NotifyCultureChanged();
-                        }
-                    }
-                    else
-                    { // no target
-                    }
-                }
-
-                // Clean();
-            }
+            LocalizationTargets.Refresh(UpdateTarget);
+            // Clean();
         });
     }
 
-    private static void Clean()
-    { // 使用されていないオブジェクトを解放する。内部で使用。
-        LinkedListNode<StringerExtensionObject>? x, y;
-        x = extensionObjects.First;
-        while (x != null)
+    private static void UpdateTarget(object target, object? property, string? key)
+    {
+        if (target is StringerBindingSource bindingSource)
+        { // StringerBindingSource
+            bindingSource.NotifyCultureChanged();
+        }
+        else if (key == null)
         {
-            y = x.Next;
-            if (x.Value.TargetObject.Target == null)
+            return;
+        }
+        else if (property is DependencyProperty dependencyProperty)
+        {
+            if (target is DependencyObject obj)
             {
-                /* if (x.Value.TargetProperty != null) gl.Trace("_StringerClean: removed (target object)");
-                else gl.Trace("_StringerClean: removed (StringerBindingSource)"); */
-                extensionObjects.Remove(x);
+                if (obj.CheckAccess())
+                {
+                    obj.SetValue(dependencyProperty, HashedString.GetOrIdentifier(key));
+                }
+                else
+                {
+                    DispatchUpdate(obj, dependencyProperty, key);
+                }
             }
-
-            x = y;
+        }
+        else if (property is System.Reflection.PropertyInfo propertyInfo)
+        {
+            propertyInfo.SetValue(target, HashedString.GetOrIdentifier(key));
         }
     }
+
+    private static void DispatchUpdate(DependencyObject target, DependencyProperty property, string key)
+        => target.Dispatcher.Invoke(() => target.SetValue(property, HashedString.GetOrIdentifier(key)));
+
+    /* if (x.Value.TargetProperty != null) gl.Trace("_StringerClean: removed (target object)");
+    else gl.Trace("_StringerClean: removed (StringerBindingSource)"); */
 }

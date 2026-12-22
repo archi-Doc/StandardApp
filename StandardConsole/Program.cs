@@ -5,7 +5,6 @@ using System.Threading.Tasks;
 using Arc;
 using Arc.Threading;
 using Arc.Unit;
-using Microsoft.Extensions.DependencyInjection;
 using SimpleCommandLine;
 
 namespace StandardConsole;
@@ -31,23 +30,19 @@ public class Program
             root?.RequestTermination(); // Send a termination signal to the root.
         };
 
-        var builder = new ConsoleUnit.Builder()
-            .Configure(context =>
-            {
-                // Add Command
-            });
+        var builder = new ConsoleUnit.Builder();
 
         var args = SimpleParserHelper.GetCommandLineArguments();
         var unit = builder.Build();
         root = unit.Context.ExecutionRoot;
 
-        await unit.RunAsync(new(args));
-
-        root.RequestTermination();
-        await root.WaitForTerminationAsync(); // Wait for the termination infinitely.
-        if (unit.Context.ServiceProvider.GetService<LogUnit>() is { } unitLogger)
+        try
         {
-            await unitLogger.FlushAndTerminateAsync();
+            await unit.RunAsync(new(args));
+        }
+        finally
+        {
+            await Arc.Internal.CommandRunner.ShutdownAsync(unit.Context);
         }
     }
 }

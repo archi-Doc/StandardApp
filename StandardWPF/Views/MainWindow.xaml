@@ -50,9 +50,9 @@
                     </Arc:DragDropListView.View>
                     <ListView.ContextMenu>
                         <ContextMenu>
-                            <MenuItem Header="{Arc:Stringer ListView.Menu.Increment}" Command="{Binding IncrementSelectedIdCommand}" ToolTip="{Arc:Stringer listview.menu.increment.tt}"/>
+                            <MenuItem Header="{Arc:Stringer ListView.Menu.Increment}" Command="{Binding IncrementSelectedIdCommand}" ToolTip="{Arc:Stringer ListView.Menu.IncrementTooltip}"/>
                             <Separator />
-                            <MenuItem Header="{Arc:Stringer ListView.Menu.Decrement}" Command="{Binding DecrementSelectedIdCommand}" ToolTip="{Arc:Stringer listview.menu.increment.tt}" />
+                            <MenuItem Header="{Arc:Stringer ListView.Menu.Decrement}" Command="{Binding DecrementSelectedIdCommand}" ToolTip="{Arc:Stringer ListView.Menu.DecrementTooltip}" />
                         </ContextMenu>
                     </ListView.ContextMenu>
                 </Arc:DragDropListView>
@@ -65,7 +65,7 @@
         </Grid>
         <Grid ShowGridLines="False" Grid.Row="0" Grid.Column="1" >
             <StackPanel>
-                <Button x:Name="button" Content="{Arc:Stringer Button.Text}" HorizontalAlignment="Left" Height="auto"  VerticalAlignment="Top" Width="auto" Command="{Binding ToggleBrushColorCommand}" ToolTip="{Arc:Stringer tooltip.button}"  Background="Aqua" />
+                <Button x:Name="button" Content="{Arc:Stringer Button.Text}" HorizontalAlignment="Left" Height="auto"  VerticalAlignment="Top" Width="auto" Command="{Binding ToggleBrushColorCommand}" ToolTip="{Arc:Stringer Tooltip.Button}"  Background="Aqua" />
                 <Button x:Name="button1" Content="switch language" HorizontalAlignment="Left" Height="auto" VerticalAlignment="Top" Width="auto" Command="{Binding SendMessageIdCommand}" CommandParameter="SwitchCulture"  Background="{Binding Options.BrushCollection.Brush1.Brush}" />
                 <Button x:Name="button2" Content="dialog test" HorizontalAlignment="Left" VerticalAlignment="Top" Width="auto" Height="auto" Command="{Binding ShowDescriptionDialogCommand}" Visibility="{Binding HideDialogButtonValue, ConverterParameter=Inverted, Converter={StaticResource BoolToVisibilityConverter}}"/>
                 <Button x:Name="button6" Content="dialog test2" HorizontalAlignment="Left" VerticalAlignment="Top" Width="auto" Height="auto" Command="{Binding ShowYesNoDialogCommand}" Visibility="{Binding HideDialogButtonValue, ConverterParameter=Inverted, Converter={StaticResource BoolToVisibilityConverter}}"/>
@@ -74,8 +74,6 @@
                 <Button x:Name="button4" Content="info" HorizontalAlignment="Left" Height="auto" VerticalAlignment="Top" Width="auto" Command="{Binding SendMessageIdCommand}" CommandParameter="Information"/>
                 <Button x:Name="buttonSettings" Content="{Arc:Stringer Button.Settings}"  HorizontalAlignment="Left" Height="auto" VerticalAlignment="Top" Width="auto"  Command="{Binding SendMessageIdCommand}" CommandParameter="Settings" />
                 <Button x:Name="buttonDataFolder" Content="{Arc:Stringer Button.DataFolder}"  HorizontalAlignment="Left" Height="auto" VerticalAlignment="Top" Width="auto"  Command="{Binding SendMessageIdCommand}" CommandParameter="DataFolder" />
-                <Button x:Name="buttonCrossChannel" Content="CrossChannel"  HorizontalAlignment="Left" Height="auto" VerticalAlignment="Top" Width="auto"  Command="{Binding TestCrossChannelCommand}"/>
-                <Button x:Name="buttonCrossChannel2" Content="CrossChannel2"  HorizontalAlignment="Left" Height="auto" VerticalAlignment="Top" Width="auto"  Command="{Binding TestCrossChannel2Command}"/>
                 <Button x:Name="button5" Content="exit without confirmation" HorizontalAlignment="Left" Height="auto"  VerticalAlignment="Top" Width="auto" Command="{Binding SendMessageIdCommand}" CommandParameter="ExitWithoutConfirmation"/>
             </StackPanel>
 
