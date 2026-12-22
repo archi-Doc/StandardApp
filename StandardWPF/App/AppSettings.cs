@@ -34,6 +34,11 @@ public partial class AppSettings
     [TinyhandOnDeserialized]
     public void OnDeserialized()
     {
+        if (!double.IsFinite(this.DisplayScaling) || this.DisplayScaling <= 0)
+        {
+            this.DisplayScaling = 1;
+        }
+
         Transformer.Instance.ScaleX = this.DisplayScaling;
         Transformer.Instance.ScaleY = this.DisplayScaling;
     }

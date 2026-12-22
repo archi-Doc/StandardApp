@@ -33,6 +33,11 @@ public static class WindowExtensions
     /// <returns>A task that represents the asynchronous operation. The task result contains the dialog result.</returns>
     public static async Task<RadioResult<ContentDialogResult>> ShowMessageDialogAsync(this Window window, string title, string content, string primaryButtonText, string? cancelButtonText = default, string? secondaryButtonText = default, CancellationToken cancellationToken = default)
     {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return new(ContentDialogResult.None);
+        }
+
         var dialogLock = DialogLocks.GetValue(window, static _ => new SemaphoreSlim(1, 1));
         try
         {
@@ -115,7 +120,12 @@ public static class WindowExtensions
         try
         {
             var moduleHandle = Arc.Internal.WinAPI.GetModuleHandle((nint)0);
-            var iconHandle = Arc.Internal.WinAPI.LoadImage(moduleHandle, "#32512", WinAPI.ImageType.Icon, 16, 16, 0); // ApplicationIcon
+            var iconHandle = Arc.Internal.WinAPI.LoadImage(moduleHandle, "#32512", WinAPI.ImageType.Icon, 16, 16, WinAPI.LR_SHARED); // ApplicationIcon
+            if (iconHandle == 0)
+            {
+                return;
+            }
+
             var iconId = Microsoft.UI.Win32Interop.GetIconIdFromIcon(iconHandle);
 
             window.AppWindow.SetIcon(iconId);
@@ -147,7 +157,12 @@ public static class WindowExtensions
 
     private static async Task<RadioResult<ContentDialogResult>> ShowMessageDialogCoreAsync(Window window, string title, string content, string primaryButtonText, string? cancelButtonText, string? secondaryButtonText, CancellationToken cancellationToken)
     {
-        var dialog = new ContentDialog() { XamlRoot = window.Content.XamlRoot };
+        if (window.Content?.XamlRoot is not { } root || cancellationToken.IsCancellationRequested)
+        {
+            return new(ContentDialogResult.None);
+        }
+
+        var dialog = new ContentDialog() { XamlRoot = root };
         if (window.Content is FrameworkElement element)
         {
             dialog.RequestedTheme = element.RequestedTheme;

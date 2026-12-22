@@ -40,7 +40,7 @@ public partial class SettingsPageState : ObservableObject, IState
     {
         try
         {
-            System.Diagnostics.Process.Start("Explorer.exe", this.app.DataDirectory);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(this.app.DataDirectory) { UseShellExecute = true })?.Dispose();
         }
         catch
         {
@@ -64,13 +64,12 @@ public partial class SettingsPageState : ObservableObject, IState
     [RelayCommand]
     private void SelectLanguage(string language)
     {
-        if (this.settings.Culture == language)
+        if (this.settings.Culture == language || !HashedString.TrySetCurrentCulture(language))
         {
             return;
         }
 
         this.settings.Culture = language;
-        HashedString.TrySetCurrentCulture(this.settings.Culture);
         Arc.WinUI.Stringer.Refresh();
         this.SetLanguageText();
     }

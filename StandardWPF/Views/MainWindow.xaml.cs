@@ -114,7 +114,14 @@ Released under the MIT license
             else if (id == MessageId.DataFolder)
             {
                 // this.ShowNotification(new NotificationMessage(App.DataDirectory));
-                System.Diagnostics.Process.Start("Explorer.exe", App.DataDirectory);
+                try
+                {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(App.DataDirectory) { UseShellExecute = true })?.Dispose();
+                }
+                catch (System.ComponentModel.Win32Exception ex)
+                {
+                    Serilog.Log.Error(ex, "Failed to open the data directory.");
+                }
             }
             else if (id == MessageId.DisplayScaling)
             {
@@ -125,14 +132,14 @@ Released under the MIT license
         });
     }
 
-    public async Task<MessageBoxResult> ShowDialogAsync(DialogParameters parameters)
+    public Task<MessageBoxResult> ShowDialogAsync(DialogParameters parameters)
     { // Multi-thread safe, may be called from non-UI thread/context. App.UIDispatcher.InvokeAsync()
-        return await this.Dispatcher.InvokeAsync(() =>
+        return this.Dispatcher.InvokeAsync(() =>
         {
             var dlg = new Arc.WPF.MessageDialog(this, parameters);
             dlg.ShowDialog();
             return dlg.Result;
-        });
+        }).Task;
         /*var tcs = new TaskCompletionSource<MessageBoxResult>();
         await this.Dispatcher.InvokeAsync(() => { dlg.ShowDialog(); tcs.SetResult(dlg.Result); }); // Avoid dead lock.
         return tcs.Task.Result;*/
@@ -152,7 +159,7 @@ Released under the MIT license
             dlg.TextBlock.Inlines.Add("You can change\r\n");
 
             var span = new System.Windows.Documents.Span(new System.Windows.Documents.Run("Text color"));
-            span.Foreground = new SolidColorBrush(Colors.Red);
+            span.Foreground = Brushes.Red;
             dlg.TextBlock.Inlines.Add(span);
 
             dlg.Button = MessageBoxButton.YesNoCancel; // button
@@ -179,7 +186,7 @@ Released under the MIT license
             WINDOWPLACEMENT wp = App.Settings.WindowPlacement.ToWindowPlacementWithPhysicalPosition(dpiX, dpiY);
             wp.length = System.Runtime.InteropServices.Marshal.SizeOf<WINDOWPLACEMENT>();
             wp.flags = 0;
-            wp.showCmd = wp.showCmd == SW.SHOWMINIMIZED ? SW.SHOWNORMAL : wp.showCmd;
+            wp.showCmd = wp.showCmd == SW.SHOWMAXIMIZED ? SW.SHOWMAXIMIZED : SW.SHOWNORMAL;
             Arc.WinAPI.NativeMethods.SetWindowPlacement(hwnd, ref wp);
             Transformer.Instance.AdjustWindowPosition(this);
         }
@@ -195,8 +202,15 @@ Released under the MIT license
             dlg.Result = MessageBoxResult.Yes; // focus
             dlg.Image = MessageBoxImage.Warning;
             this.closingWindow = dlg;
-            dlg.ShowDialog();
-            this.closingWindow = null;
+            try
+            {
+                dlg.ShowDialog();
+            }
+            finally
+            {
+                this.closingWindow = null;
+            }
+
             if (dlg.Result != MessageBoxResult.Yes && !App.IsSessionEnding)
             {// Exit only if confirmed, or if an exit without confirmation was requested while the dialog was open.
                 e.Cancel = true; // cancel

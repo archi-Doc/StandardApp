@@ -4,7 +4,6 @@
 #pragma warning disable SA1210 // Using directives should be ordered alphabetically by namespace
 global using System;
 global using Tinyhand;
-using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
@@ -29,7 +28,7 @@ namespace Application;
 /// </summary>
 public static partial class App
 {
-    private static System.Threading.Mutex appMutex = new System.Threading.Mutex(false, AppConst.MutexName);
+    private static AppData? data;
 
     static App()
     {
@@ -41,15 +40,17 @@ public static partial class App
 
     public static Container Container { get; } = new DryIoc.Container(); // DI container
 
-    public static AppSettings Settings { get; private set; } = new();
+    public static AppSettings Settings => Data.Settings;
 
-    public static AppOptions Options { get; private set; } = new();
+    public static AppOptions Options => Data.Options;
 
     public static string Version { get; private set; } = string.Empty;
 
     public static string Title { get; private set; } = string.Empty;
 
     public static string DataDirectory { get; private set; } = string.Empty;
+
+    internal static AppData Data => data ??= new();
 
     public static TService Resolve<TService>() => Container.Resolve<TService>();
 
@@ -77,13 +78,7 @@ public static partial class App
     /// <param name="url">The absolute HTTP or HTTPS URL to open.</param>
     public static void OpenBrowser(string url)
     {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
-            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-        {
-            throw new ArgumentException("An absolute HTTP or HTTPS URL is required.", nameof(url));
-        }
-
-        Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+        Arc.Internal.DesktopProcess.OpenBrowser(url);
     }
 
     /// <summary>
@@ -180,38 +175,31 @@ public static partial class App
         Title = HashedString.Get(Hashed.App.Name) + " " + App.Version;
 
         // Prevents multiple instances.
-        bool ownsMutex;
-        try
+        using var appMutex = new System.Threading.Mutex(false, AppConst.MutexName);
+        if (!Arc.Internal.DesktopProcess.TryAcquire(appMutex))
         {
-            ownsMutex = appMutex.WaitOne(0, false);
-        }
-        catch (System.Threading.AbandonedMutexException)
-        {
-            ownsMutex = true;
-        }
-
-        if (!ownsMutex)
-        {
-            appMutex.Close(); // Release mutex.
-
-            using var prevProcess = Arc.WinAPI.NativeMethods.GetPreviousProcess();
-            if (prevProcess != null)
+            var handle = Arc.Internal.DesktopProcess.FindPreviousWindow(out var processId);
+            if (handle == nint.Zero && processId != 0)
             {
-                var handle = prevProcess.MainWindowHandle; // The window handle that associated with the previous process.
-                if (handle == nint.Zero)
-                {
-                    handle = Arc.WinAPI.NativeMethods.GetWindowHandle(prevProcess.Id, Title); // Get handle.
-                }
-
-                if (handle != nint.Zero)
-                {
-                    Arc.WinAPI.NativeMethods.ActivateWindow(handle);
-                }
+                handle = Arc.WinAPI.NativeMethods.GetWindowHandle(processId, Title); // Get handle.
             }
 
+            Arc.WinAPI.NativeMethods.ActivateWindow(handle);
             return; // Exit.
         }
 
+        try
+        {
+            RunApplication();
+        }
+        finally
+        {
+            appMutex.ReleaseMutex();
+        }
+    }
+
+    private static void RunApplication()
+    {
         // UI Dispatcher
         Transformer.UIDispatcher = Dispatcher.CurrentDispatcher;
 
@@ -236,9 +224,7 @@ public static partial class App
         Log.Information("App startup.");
 
         // Load
-        var data = AppData.Load();
-        Settings = data.Settings;
-        Options = data.Options;
+        data = AppData.Load();
 
         // Set culture
         if (string.IsNullOrEmpty(App.Settings.Culture))
@@ -252,14 +238,9 @@ public static partial class App
             HashedString.TrySetCurrentCulture(App.Settings.Culture);
         }
 
-        Bootstrap();
-        RunApplication();
-    }
-
-    private static void RunApplication()
-    {
         try
         {
+            Bootstrap();
             var application = new WpfApplication();
             application.Start();
         }
@@ -270,8 +251,6 @@ public static partial class App
         finally
         {
             Log.CloseAndFlush();
-            appMutex.ReleaseMutex();
-            appMutex.Close();
         }
     }
 }
@@ -293,8 +272,7 @@ public partial class WpfApplication : System.Windows.Application
         Log.Information("App exit.");
 
         // Exit2 (After the window closes).
-        var data = new AppData(App.Settings, App.Options);
-        data.Save();
+        App.Data.Save();
     }
 
     private void Application_SessionEnding(object sender, SessionEndingCancelEventArgs e)
@@ -311,12 +289,13 @@ public partial class WpfApplication : System.Windows.Application
 public partial class AppData
 {
     [Key(0)]
-    public AppSettings Settings = new();
+    public AppSettings Settings;
 
     [Key(1)]
-    public AppOptions Options = new();
+    public AppOptions Options;
 
     public AppData()
+        : this(new(), new())
     {
     }
 
@@ -328,25 +307,27 @@ public partial class AppData
 
     public static AppData Load()
     { // Load
-        AppData? appData = null;
-        bool loadError = false;
+        var path = Path.Combine(App.DataDirectory, AppConst.DataFileName);
+        if (!File.Exists(path))
+        {
+            return new();
+        }
 
         try
         {
-            using (var fs = File.OpenRead(Path.Combine(App.DataDirectory, AppConst.DataFileName)))
+            using var stream = File.OpenRead(path);
+            if (TinyhandSerializer.Deserialize<AppData>(stream) is { } appData)
             {
-                appData = TinyhandSerializer.Deserialize<AppData>(fs);
+                appData.Settings.HasLoadError = false;
+                return appData;
             }
         }
-        catch
+        catch (Exception ex)
         {
-            loadError = true;
+            Log.Error(ex, "Failed to load the application data.");
         }
 
-        appData ??= TinyhandSerializer.Reconstruct<AppData>();
-        appData.Settings.HasLoadError = loadError;
-
-        return appData;
+        return new AppData { Settings = { HasLoadError = true } };
     }
 
     public void Save()
@@ -356,7 +337,11 @@ public partial class AppData
             // Write to a temporary file first, so that the existing data is not lost if the process is interrupted.
             var path = Path.Combine(App.DataDirectory, AppConst.DataFileName);
             var temporaryPath = path + ".tmp";
-            File.WriteAllBytes(temporaryPath, TinyhandSerializer.Serialize(this));
+            using (var stream = File.Create(temporaryPath))
+            {
+                TinyhandSerializer.Serialize(stream, this);
+            }
+
             File.Move(temporaryPath, path, true);
         }
         catch (Exception ex)

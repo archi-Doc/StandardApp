@@ -41,8 +41,10 @@ public partial class MainViewModel
 
         set
         {
-            this.SetProperty(ref this.addend1, value);
-            this.SumValue = this.Addend1 + this.Addend2;
+            if (this.SetProperty(ref this.addend1, value))
+            {
+                this.SumValue = (long)this.Addend1 + this.Addend2;
+            }
         }
     }
 
@@ -57,13 +59,15 @@ public partial class MainViewModel
 
         set
         {
-            this.SetProperty(ref this.addend2, value);
-            this.SumValue = this.Addend1 + this.Addend2;
+            if (this.SetProperty(ref this.addend2, value))
+            {
+                this.SumValue = (long)this.Addend1 + this.Addend2;
+            }
         }
     }
 
     [Link(AutoNotify = true, GenerateValue = true)]
-    private int sum;
+    private long sum;
 
     [Link(AutoNotify = true, GenerateValue = true)]
     private int toggleCount;
@@ -83,7 +87,7 @@ public partial class MainViewModel
                     }
 
                     var last = this.TestItems.IdChain.Last;
-                    var id = last == null ? 0 : last.IdValue + 1;
+                    var id = last == null || last.IdValue == int.MaxValue ? 0 : last.IdValue + 1;
                     var item = new TestItem(id, DateTime.UtcNow);
                     item.Goshujin = this.TestItems;
                 });
@@ -103,40 +107,21 @@ public partial class MainViewModel
     private ICommand? incrementSelectedIdCommand;
 
     public ICommand IncrementSelectedIdCommand
-    {
-        get
-        {
-            return this.incrementSelectedIdCommand ??= new DelegateCommand(
-                () =>
-                {
-                    foreach (var x in this.TestItems.ObservableChain)
-                    {
-                        if (x.SelectionState == 2)
-                        {
-                            x.IdValue++;
-                        }
-                    }
-                });
-        }
-    }
+        => this.incrementSelectedIdCommand ??= new DelegateCommand(() => this.ChangeSelectedId(1));
 
     private ICommand? decrementSelectedIdCommand;
 
     public ICommand DecrementSelectedIdCommand
+        => this.decrementSelectedIdCommand ??= new DelegateCommand(() => this.ChangeSelectedId(-1));
+
+    private void ChangeSelectedId(int delta)
     {
-        get
+        foreach (var item in this.TestItems.ObservableChain)
         {
-            return this.decrementSelectedIdCommand ??= new DelegateCommand(
-                () =>
-                {
-                    foreach (var x in this.TestItems.ObservableChain)
-                    {
-                        if (x.SelectionState == 2 && x.IdValue > 0)
-                        {
-                            x.IdValue--;
-                        }
-                    }
-                });
+            if (item.SelectionState == 2 && (delta > 0 ? item.IdValue < int.MaxValue : item.IdValue > 0))
+            {
+                item.IdValue += delta;
+            }
         }
     }
 
@@ -149,9 +134,8 @@ public partial class MainViewModel
             return this.sendMessageIdCommand ??= new DelegateCommand<string>(
                 (param) =>
                 { // execute
-                    if (param != null)
+                    if (Enum.TryParse<MessageId>(param, out var id))
                     {
-                        var id = (MessageId)Enum.Parse(typeof(MessageId), param);
                         this.ViewService.HandleMessage(id);
                     }
                 });
@@ -206,18 +190,13 @@ public partial class MainViewModel
                     p.MessageHash = Hashed.Dialog.Message;
                     p.Button = MessageBoxButton.YesNo;
                     p.Image = MessageBoxImage.Question;
-                    var result = await this.ViewService.ShowDialogAsync(p);
-                    if (result == MessageBoxResult.Yes)
+                    var service = this.ViewService;
+                    var result = await service.ShowDialogAsync(p);
+                    if (result is MessageBoxResult.Yes or MessageBoxResult.No)
                     {
-                        p.MessageHash = Hashed.Dialog.Yes;
+                        p.MessageHash = result == MessageBoxResult.Yes ? Hashed.Dialog.Yes : Hashed.Dialog.No;
                         p.Button = MessageBoxButton.OK;
-                        await this.ViewService.ShowDialogAsync(p);
-                    }
-                    else
-                    {
-                        p.MessageHash = Hashed.Dialog.No;
-                        p.Button = MessageBoxButton.OK;
-                        await this.ViewService.ShowDialogAsync(p);
+                        await service.ShowDialogAsync(p);
                     }
                 });
         }
@@ -253,54 +232,27 @@ public partial class MainViewModel
         this.ShowDescriptionDialogCommand = new DelegateCommand(this.ShowDescriptionDialog);
     }
 
-    private DelegateCommand? testCrossChannelCommand;
+    // CrossChannel version of DialogBox. View service is more preferable.
+    /*var result = await Radio.SendTwoWayAsync<DialogParameters, MessageBoxResult>(p);
 
-    public DelegateCommand TestCrossChannelCommand
+    if (result[0] == MessageBoxResult.Yes)
     {
-        get
-        {
-            return this.testCrossChannelCommand ??= new DelegateCommand(
-                async () =>
-                { // CrossChannel version of DialogBox. View service is more preferable.
-                    var p = default(DialogParameters);
-                    p.Message = "CrossChannel test.\r\nYes or No.";
-                    p.Button = MessageBoxButton.YesNo;
-                    p.Image = MessageBoxImage.Information;
-                    /*var result = await Radio.SendTwoWayAsync<DialogParameters, MessageBoxResult>(p);
-
-                    if (result[0] == MessageBoxResult.Yes)
-                    {
-                        p.MessageHash = Hashed.Dialog.Yes;
-                        p.Button = MessageBoxButton.OK;
-                        await Radio.SendTwoWayAsync<DialogParameters, MessageBoxResult>(p);
-                    }
-                    else
-                    {
-                        p.MessageHash = Hashed.Dialog.No;
-                        p.Button = MessageBoxButton.OK;
-                        await Radio.SendTwoWayAsync<DialogParameters, MessageBoxResult>(p);
-                    }*/
-                });
-        }
+        p.MessageHash = Hashed.Dialog.Yes;
+        p.Button = MessageBoxButton.OK;
+        await Radio.SendTwoWayAsync<DialogParameters, MessageBoxResult>(p);
     }
-
-    private DelegateCommand? testCrossChannel2Command;
-
-    public DelegateCommand TestCrossChannel2Command
+    else
     {
-        get
-        {
-            return this.testCrossChannel2Command ??= new DelegateCommand(
-                async () =>
-                {
-                    /*var result = await Radio.SendTwoWayAsync<string, MessageBoxResult>("Test message");
-                    if (result.Length > 0)
-                    {
-                        await Radio.SendTwoWayAsync<string, MessageBoxResult>(result[0].ToString());
-                    }*/
-                });
-        }
-    }
+        p.MessageHash = Hashed.Dialog.No;
+        p.Button = MessageBoxButton.OK;
+        await Radio.SendTwoWayAsync<DialogParameters, MessageBoxResult>(p);
+    }*/
+
+    /*var result = await Radio.SendTwoWayAsync<string, MessageBoxResult>("Test message");
+    if (result.Length > 0)
+    {
+        await Radio.SendTwoWayAsync<string, MessageBoxResult>(result[0].ToString());
+    }*/
 
     private DelegateCommand? toggleBrushColorCommand;
 
@@ -311,14 +263,8 @@ public partial class MainViewModel
             return this.toggleBrushColorCommand ??= new DelegateCommand(
                 () =>
                 {
-                    if (App.Options.BrushCollection.Brush1.Brush?.Color == Colors.Green)
-                    {
-                        App.Options.BrushCollection.Brush1.SetColor(Colors.Red);
-                    }
-                    else
-                    {
-                        App.Options.BrushCollection.Brush1.SetColor(Colors.Green);
-                    }
+                    var brush = App.Options.BrushCollection.Brush1;
+                    brush.SetColor(brush.Brush?.Color == Colors.Green ? Colors.Red : Colors.Green);
 
                     this.ViewService.ShowNotification(new NotificationMessage("notification."));
                 },

@@ -21,7 +21,7 @@ public class Transformer
     private const double MinimumScale = 0.25; // Minimum value of scale.
     private readonly double marginX = SystemParameters.ResizeFrameVerticalBorderWidth * 2;
     private readonly double marginY = (SystemParameters.ResizeFrameHorizontalBorderHeight * 2) + SystemParameters.CaptionHeight;
-    private LinkedList<TransformerObject> objectList = new LinkedList<TransformerObject>();
+    private readonly LinkedList<TransformerObject> objectList = new();
 
     public Transformer()
     {
@@ -45,7 +45,7 @@ public class Transformer
             }
 
             var obj = new TransformerObject(window, resizeWindow, independentScale);
-            this.objectList.AddLast(obj);
+            var node = this.objectList.AddLast(obj);
 
             if (!obj.IndependentScale)
             {
@@ -54,15 +54,56 @@ public class Transformer
             }
 
             obj.TransformUpdated = true;
-            obj.InitialPacket = new TransformerPacket(window, obj);
+            window.SizeChanged += OnSizeChanged;
+            window.Closed += OnClosed;
 
-            window.SizeChanged += (sender, args) =>
+            void OnSizeChanged(object sender, SizeChangedEventArgs args)
             {
-                if (this.CheckAndResetTransformFlag((Window)sender, out var packet))
+                var target = (Window)sender;
+                TransformerPacket packet;
+                bool initialize;
+                lock (this.objectList)
                 {
-                    this.AdjustScale(packet, true);
+                    if (!obj.TransformUpdated)
+                    {
+                        return;
+                    }
+
+                    obj.TransformUpdated = false;
+                    initialize = obj.IsPending;
+                    if (initialize)
+                    {
+                        obj.IsPending = false;
+                        // obj.InitialDesiredWidth = window.DesiredSize.Width;
+                        // obj.InitialDesiredHeight = window.DesiredSize.Height;
+                        if (target.FirstLogicalFrameworkElement() is { } element)
+                        {
+                            obj.InitialDesiredWidth = element.DesiredSize.Width;
+                            obj.InitialDesiredHeight = element.DesiredSize.Height;
+                        }
+                    }
+
+                    packet = new TransformerPacket(target, obj);
                 }
-            };
+
+                if (initialize)
+                {
+                    this.ProcessPacket_Do(packet);
+                }
+
+                this.AdjustScale(packet, true);
+            }
+
+            void OnClosed(object? sender, EventArgs args)
+            {
+                var target = (Window)sender!;
+                target.SizeChanged -= OnSizeChanged;
+                target.Closed -= OnClosed;
+                lock (this.objectList)
+                {
+                    this.RemoveTransformObject(node);
+                }
+            }
         }
 
         return true;
@@ -111,14 +152,9 @@ public class Transformer
                         node.Value.CurrentScaleY = scaleY;
 
                         node.Value.TransformUpdated = true;
-                        var packet = new TransformerPacket(w, node.Value);
-                        if (node.Value.InitialPacket == null)
+                        if (!node.Value.IsPending)
                         {
-                            packetList.Add(packet);
-                        }
-                        else
-                        {
-                            node.Value.InitialPacket = packet;
+                            packetList.Add(new TransformerPacket(w, node.Value));
                         }
                     }
                 }
@@ -147,34 +183,21 @@ public class Transformer
         lock (this.objectList)
         { // Get TransformerObject from objectList.
             var obj = this.SearchTransformObject(window);
-            if (obj == null)
+            if (obj is not { IndependentScale: true } ||
+                (obj.CurrentScaleX == scaleX && obj.CurrentScaleY == scaleY))
             {
                 return;
             }
 
-            if (obj.IndependentScale)
+            obj.CurrentScaleX = scaleX;
+            obj.CurrentScaleY = scaleY;
+            obj.TransformUpdated = true;
+            if (obj.IsPending)
             {
-                if (obj.CurrentScaleX != scaleX || obj.CurrentScaleY != scaleY)
-                {
-                    obj.CurrentScaleX = scaleX;
-                    obj.CurrentScaleY = scaleY;
-
-                    obj.TransformUpdated = true;
-                    if (obj.InitialPacket == null)
-                    {
-                        packet = new TransformerPacket(window, obj);
-                    }
-                    else
-                    {
-                        obj.InitialPacket = new TransformerPacket(window, obj);
-                    }
-                }
+                return;
             }
-        }
 
-        if (packet == null)
-        {
-            return;
+            packet = new TransformerPacket(window, obj);
         }
 
         this.ProcessPacket(packet);
@@ -258,7 +281,7 @@ public class Transformer
             return;
         }
 
-        if (!this.GetMaxScale(packet, element, out var workarea, out var maxScaleX, out var maxScaleY))
+        if (!this.GetMaxScale(packet, out var workarea, out var maxScaleX, out var maxScaleY))
         {
             return;
         }
@@ -338,65 +361,6 @@ public class Transformer
         }
     }
 
-    private void InitialProcess(Window window, TransformerObject obj)
-    {
-        if (obj.InitialPacket != null)
-        {
-            // obj.InitialDesiredWidth = window.DesiredSize.Width;
-            // obj.InitialDesiredHeight = window.DesiredSize.Height;
-            var element = window.FirstLogicalFrameworkElement();
-            if (element != null)
-            {
-                obj.InitialDesiredWidth = element.DesiredSize.Width;
-                obj.InitialDesiredHeight = element.DesiredSize.Height;
-            }
-
-            this.ProcessPacket_Do(obj.InitialPacket);
-
-            obj.InitialPacket = null;
-        }
-    }
-
-    private bool CheckAndResetTransformFlag(Window window, [NotNullWhen(true)] out TransformerPacket? packet)
-    {
-        packet = default;
-
-        lock (this.objectList)
-        {
-            var node = this.objectList.First;
-            while (node != null)
-            {
-                var next = node.Next;
-
-                if (node.Value.Window.TryGetTarget(out var w))
-                {// Add to list.
-                    if (w == window)
-                    {
-                        if (node.Value.TransformUpdated)
-                        { // Update flag is set.
-                            this.InitialProcess(w, node.Value);
-                            packet = new TransformerPacket(w, node.Value);
-                            node.Value.TransformUpdated = false;
-                            return true;
-                        }
-                        else
-                        { // Not set. Skip other windows.
-                            return false;
-                        }
-                    }
-                }
-                else
-                {// Remove from list.
-                    this.RemoveTransformObject(node);
-                }
-
-                node = next;
-            }
-        }
-
-        return false;
-    }
-
     private void ProcessPacket(TransformerPacket packet)
         => ExecuteOrEnqueueOnUI(() => this.ProcessPacket_Do(packet));
 
@@ -417,7 +381,11 @@ public class Transformer
             var hmonitor = Arc.WinAPI.NativeMethods.MonitorFromWindow(hwnd.Handle, MonitorDefaultTo.MONITOR_DEFAULTTONEAREST);
             Arc.WinAPI.NativeMethods.GetDpiForMonitor(hmonitor, MonitorDpiType.Default, ref dpiX, ref dpiY);
             var monitorInfo = new MONITORINFOEX();
-            Arc.WinAPI.NativeMethods.GetMonitorInfo(hmonitor, monitorInfo);
+            if (dpiX == 0 || dpiY == 0 || !Arc.WinAPI.NativeMethods.GetMonitorInfo(hmonitor, monitorInfo))
+            {
+                return false;
+            }
+
             workarea = monitorInfo.rcWork;
 
             return true;
@@ -428,7 +396,7 @@ public class Transformer
         }
     }
 
-    private bool GetMaxScale(TransformerPacket packet, FrameworkElement element, [NotNullWhen(true)] out DipRect? workarea, out double scaleX, out double scaleY)
+    private bool GetMaxScale(TransformerPacket packet, [NotNullWhen(true)] out DipRect? workarea, out double scaleX, out double scaleY)
     {
         workarea = default;
         scaleX = 1;
@@ -476,21 +444,15 @@ public class Transformer
         double ratio = 0; // Initialize ratio.
         if (packet.ResizeWindow && packet.Window.SizeToContent == SizeToContent.Manual)
         {
-            if (element.LayoutTransform is ScaleTransform trans)
+            if (element.LayoutTransform is ScaleTransform { ScaleX: > 0, ScaleY: > 0 } trans)
             {
-                try
-                {
-                    ratio = Math.Max(packet.ScaleX / trans.ScaleX, packet.ScaleY / trans.ScaleY);
-                }
-                catch
-                {
-                }
+                ratio = Math.Max(packet.ScaleX / trans.ScaleX, packet.ScaleY / trans.ScaleY);
             }
         }
 
         element.LayoutTransform = new ScaleTransform(packet.ScaleX, packet.ScaleY);
 
-        if (ratio > 0)
+        if (double.IsFinite(ratio) && ratio > 0 && ratio != 1)
         {
             if (packet.Window.WindowState == WindowState.Normal)
             {// Resize window.
@@ -550,7 +512,7 @@ public class Transformer
 
         public WeakReference<Window> Window { get; } // Window object.
 
-        public TransformerPacket? InitialPacket { get; set; } // Initial Packet.
+        public bool IsPending { get; set; } = true;
 
         public double InitialDesiredWidth { get; set; } // Initial desired width.
 

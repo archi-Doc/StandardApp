@@ -1,8 +1,6 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
 using System;
-using System.Diagnostics;
-using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
@@ -76,71 +74,7 @@ public partial class NativeMethods
         SendMessage(hwnd, WM_SETICON, nint.Zero, nint.Zero);
     }
 
-    [DllImport("shell32.dll")]
-    internal static extern nint ILCombine(nint pidl1, nint pidl2);
-
-    [DllImport("shell32.dll")]
-    internal static extern void ILFree(nint pidl);
-
-    [DllImport("shell32.dll")]
-    internal static extern uint SHGetNameFromIDList(nint pidl, SIGDN sigdnName, [Out, MarshalAs(UnmanagedType.LPWStr)] out string str);
-
-    internal enum SIGDN : uint
-    {
-        NORMALDISPLAY = 0x00000000,
-        PARENTRELATIVEPARSING = 0x80018001,
-        DESKTOPABSOLUTEPARSING = 0x80028000,
-        PARENTRELATIVEEDITING = 0x80031001,
-        DESKTOPABSOLUTEEDITING = 0x8004c000,
-        FILESYSPATH = 0x80058000,
-        URL = 0x80068000,
-        PARENTRELATIVEFORADDRESSBAR = 0x8007c001,
-        PARENTRELATIVE = 0x80080001,
-        PARENTRELATIVEFORUI = 0x80094001,
-    }
-
-    internal static string[]? GetPathFromIDList(System.Windows.IDataObject dataObject)
-    {
-        string[]? result = null;
-        if (dataObject.GetData(Arc.WinAPI.ClipboardFormats.SHELL_IDLIST_STRING) is not MemoryStream data)
-        {
-            return result;
-        }
-
-        var b = data.ToArray();
-        nint p = Marshal.AllocHGlobal(b.Length);
-        try
-        {
-            Marshal.Copy(b, 0, p, b.Length);
-
-            // Get number of items.
-            var cidl = (uint)Marshal.ReadInt32(p);
-            result = new string[cidl];
-
-            // Get parent folder.
-            int offset = sizeof(uint);
-            nint parentpidl = nint.Add(p, Marshal.ReadInt32(p, offset));
-            SIGDN sigdn = SIGDN.DESKTOPABSOLUTEPARSING;
-
-            // SHGetNameFromIDList(parentpidl, sigdn, out ts);
-
-            // Get subitems.
-            for (int n = 0; n < cidl; ++n)
-            {
-                offset += sizeof(uint);
-                nint relpidl = nint.Add(p, Marshal.ReadInt32(p, offset));
-                nint abspidl = ILCombine(parentpidl, relpidl);
-                SHGetNameFromIDList(abspidl, sigdn, out result[n]);
-                ILFree(abspidl);
-            }
-        }
-        finally
-        {
-            Marshal.FreeHGlobal(p);
-        }
-
-        return result;
-    }
+    // SHGetNameFromIDList(parentpidl, sigdn, out ts);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     internal static extern nint MonitorFromWindow(nint hwnd, MonitorDefaultTo dwFlags);
@@ -173,45 +107,6 @@ public partial class NativeMethods
             dpiX = 96;
             dpiY = 96;
             return false;
-        }
-    }
-
-    /// <summary>
-    /// Get the process with the same process name and the same module name.
-    /// </summary>
-    /// <returns>Process.</returns>
-    internal static Process? GetPreviousProcess()
-    {
-        var currentProcessId = Environment.ProcessId;
-        var currentPath = Environment.ProcessPath;
-        using var currentProcess = Process.GetCurrentProcess();
-
-        Process? result = null;
-        foreach (var x in Process.GetProcessesByName(currentProcess.ProcessName))
-        {
-            // 自分自身のプロセスIDは無視し、プロセスのフルパス名を比較して同じアプリケーションか検証
-            if (result is null && x.Id != currentProcessId && IsSameModule(x, currentPath))
-            {
-                result = x;
-            }
-            else
-            {
-                x.Dispose();
-            }
-        }
-
-        return result;
-
-        static bool IsSameModule(Process process, string? path)
-        {
-            try
-            {
-                return string.Equals(process.MainModule?.FileName, path, StringComparison.OrdinalIgnoreCase);
-            }
-            catch
-            {// The process has exited or access is denied (e.g. elevated).
-                return false;
-            }
         }
     }
 
@@ -329,45 +224,6 @@ public partial class NativeMethods
         return result;
     }
 
-    internal static void SendKey(VirtualKeyCode keyCode)
-    {
-        var keyDown = new INPUT { Type = (uint)InputType.Keyboard };
-        keyDown.Data.Keyboard = new KEYBDINPUT
-        {
-            KeyCode = (ushort)keyCode,
-            Flags = IsExtendedKey(keyCode) ? (uint)KeyboardFlag.ExtendedKey : 0,
-        };
-
-        var keyUp = keyDown;
-        keyUp.Data.Keyboard.Flags |= (uint)KeyboardFlag.KeyUp;
-
-        SendInput(2, [keyDown, keyUp], Marshal.SizeOf<INPUT>());
-    }
-
-    internal static bool IsExtendedKey(VirtualKeyCode keyCode)
-    {
-        return keyCode is
-            VirtualKeyCode.MENU or
-            VirtualKeyCode.LMENU or
-            VirtualKeyCode.RMENU or
-            VirtualKeyCode.CONTROL or
-            VirtualKeyCode.RCONTROL or
-            VirtualKeyCode.INSERT or
-            VirtualKeyCode.DELETE or
-            VirtualKeyCode.HOME or
-            VirtualKeyCode.END or
-            VirtualKeyCode.PRIOR or
-            VirtualKeyCode.NEXT or
-            VirtualKeyCode.RIGHT or
-            VirtualKeyCode.UP or
-            VirtualKeyCode.LEFT or
-            VirtualKeyCode.DOWN or
-            VirtualKeyCode.NUMLOCK or
-            VirtualKeyCode.CANCEL or
-            VirtualKeyCode.SNAPSHOT or
-            VirtualKeyCode.DIVIDE;
-    }
-
     /// <summary>
     /// Get the cursor position (relative to control coordinate).
     /// </summary>
@@ -432,10 +288,6 @@ public partial class NativeMethods
 
     [DllImport("user32.dll", CharSet = CharSet.Auto)]
     internal static extern bool GetClassName(nint hWnd, StringBuilder lpClassName, int nMaxCount);
-
-    // キー操作、マウス操作をシミュレート(擬似的に操作する)
-    [DllImport("user32.dll", SetLastError = true)]
-    internal static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbsize);
 
     [DllImport("user32.dll")]
     internal static extern void GetCursorPos(out NativeCursorPoint pt);
@@ -616,55 +468,6 @@ public struct NativeCursorPoint
     public int X;
     public int Y;
 }
-
-internal struct INPUT
-{
-    public uint Type; // 0:mouse, 1:keyboard, 2:hardware
-    public MOUSEKEYBDHARDWAREINPUT Data;
-}
-
-[StructLayout(LayoutKind.Explicit)]
-internal struct MOUSEKEYBDHARDWAREINPUT
-{
-    [FieldOffset(0)]
-    public MOUSEINPUT Mouse;
-
-    [FieldOffset(0)]
-    public KEYBDINPUT Keyboard;
-
-    [FieldOffset(0)]
-    public HARDWAREINPUT Hardware;
-}
-
-#pragma warning disable CS0649
-
-internal struct HARDWAREINPUT
-{
-    public uint Msg;
-    public ushort ParamL;
-    public ushort ParamH;
-}
-
-internal struct KEYBDINPUT
-{
-    public ushort KeyCode;
-    public ushort Scan;
-    public uint Flags;
-    public uint Time;
-    public nint ExtraInfo;
-}
-
-internal struct MOUSEINPUT
-{
-    public int X;
-    public int Y;
-    public uint MouseData;
-    public uint Flags;
-    public uint Time;
-    public nint ExtraInfo;
-}
-
-#pragma warning restore CS0649
 
 public enum InputType : uint
 {

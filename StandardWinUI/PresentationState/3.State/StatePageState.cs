@@ -16,12 +16,8 @@ public partial class StatePageState : ObservableObject, IState
     [ObservableProperty]
     public partial string DestinationText { get; set; } = string.Empty;
 
-    public StatePageState()
-    {
-    }
-
     [RelayCommand]
-    private void Multiply()
+    protected virtual void Multiply()
     {
         this.DestinationText = int.TryParse(this.SourceText, out var value) ? (value * 3L).ToString() : string.Empty;
     }

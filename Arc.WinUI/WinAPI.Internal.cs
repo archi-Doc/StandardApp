@@ -1,8 +1,6 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
-using System.Diagnostics;
 using System.Runtime.InteropServices;
-using System.Text;
 using Arc.WinUI;
 
 #pragma warning disable SA1011 // Closing square brackets should be spaced correctly
@@ -34,6 +32,7 @@ internal partial class WinAPI
     internal const int HWND_TOPMOST = -1;
     internal const int HWND_NOTOPMOST = -2;
 
+    internal const uint LR_SHARED = 0x8000;
     internal const uint WM_SETICON = 0x0080;
 
     internal enum ImageType
@@ -142,82 +141,6 @@ internal partial class WinAPI
         }
     }
 
-    /// <summary>
-    /// Get the process with the same process name and the same module name.
-    /// </summary>
-    /// <returns>Process.</returns>
-    internal static Process? GetPreviousProcess()
-    {
-        var currentProcessId = Environment.ProcessId;
-        var currentPath = Environment.ProcessPath;
-        using var currentProcess = Process.GetCurrentProcess();
-
-        Process? result = null;
-        foreach (var x in Process.GetProcessesByName(currentProcess.ProcessName))
-        {
-            if (result is null && x.Id != currentProcessId && IsSameModule(x, currentPath))
-            {
-                result = x;
-            }
-            else
-            {
-                x.Dispose();
-            }
-        }
-
-        return result;
-
-        static bool IsSameModule(Process process, string? path)
-        {
-            try
-            {
-                return string.Equals(process.MainModule?.FileName, path, StringComparison.OrdinalIgnoreCase);
-            }
-            catch
-            {// The process has exited or access is denied (e.g. elevated).
-                return false;
-            }
-        }
-    }
-
-    internal static nint GetWindowHandle(int pid, string title)
-    {
-        var result = nint.Zero;
-
-        EnumWindowsProc enumerateHandle = (hWnd, lParam) =>
-        {
-            int id;
-            GetWindowThreadProcessId(hWnd, out id);
-
-            if (pid == id)
-            {
-                var clsName = new StringBuilder(256);
-                var hasClass = GetClassName(hWnd, clsName, 256);
-                if (hasClass)
-                {
-                    var maxLength = (int)GetWindowTextLength(hWnd);
-                    var builder = new StringBuilder(maxLength + 1);
-                    GetWindowText(hWnd, builder, (uint)builder.Capacity);
-
-                    var text = builder.ToString();
-                    var className = clsName.ToString();
-
-                    if (title == text && className.StartsWith("HwndWrapper", StringComparison.Ordinal) && IsApplicationWindow(hWnd))
-                    {
-                        result = hWnd;
-                        return false;
-                    }
-                }
-            }
-
-            return true;
-        };
-
-        EnumDesktopWindows(nint.Zero, enumerateHandle, 0);
-
-        return result;
-    }
-
     [DllImport("user32.dll")]
     internal static extern bool SetForegroundWindow(nint hWnd);
 
@@ -240,30 +163,11 @@ internal partial class WinAPI
     [DllImport("user32.dll")]
     internal static extern bool IsWindowVisible(nint hWnd);
 
-    internal delegate bool EnumWindowsProc(nint hWnd, int lParam);
-
-    [DllImport("user32.dll")]
-    internal static extern bool EnumDesktopWindows(nint hDesktop, EnumWindowsProc ewp, int lParam);
-
     [DllImport("user32.dll")]
     internal static extern uint GetWindowThreadProcessId(nint hWnd, out int lpdwProcessId);
 
     [DllImport("kernel32.dll")]
     internal static extern uint GetCurrentThreadId();
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    internal static extern uint GetWindowTextLength(nint hWnd);
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    internal static extern uint GetWindowText(nint hWnd, StringBuilder lpString, uint nMaxCount);
-
-    internal static bool IsApplicationWindow(nint hWnd)
-    {
-        return (GetWindowLong(hWnd, GWL_EXSTYLE) & 0x40000/*WS_EX_APPWINDOW*/) != 0;
-    }
-
-    [DllImport("user32.dll", CharSet = CharSet.Auto)]
-    internal static extern bool GetClassName(nint hWnd, StringBuilder lpClassName, int nMaxCount);
 
     [DllImport("user32.dll")]
     internal static extern int GetWindowLong(nint hwnd, int index);

@@ -4,7 +4,6 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using CrossChannel;
-using SimpleCommandLine;
 using StandardWinUI.PresentationState;
 
 namespace StandardWinUI;
@@ -56,7 +55,7 @@ public class AppUnit : UnitBase, IUnitPreparable, IUnitExecutable
                 // context.AddCommand(typeof(Test2Command));
 
                 // Log filter
-                context.AddSingleton<ExampleLogFilter>();
+                // context.AddSingleton<ExampleLogFilter>();
 
                 // Logger
                 context.ClearLogOutputResolvers();
@@ -124,30 +123,13 @@ public class AppUnit : UnitBase, IUnitPreparable, IUnitExecutable
         {
         }
 
-        public async Task RunAsync(RunParameters parameters)
+        public Task RunAsync(RunParameters parameters)
         {
-            // Create optional instances
-            this.Context.CreateInstances();
-
-            await this.Context.SendPrepareAsync();
-            await this.Context.SendStartAsync();
-
-            var parserOptions = SimpleParserOptions.Standard with
-            {
-                ServiceProvider = this.Context.ServiceProvider,
-                RequireCommandName = false,
-                RejectUnknownOptionNames = true,
-            };
-
-            // Main
-            await SimpleParser.ParseAndExecute(this.Context.CommandTypes, parameters.Arguments, parserOptions);
-
-            await this.Context.SendStopAsync();
-            await this.Context.SendTerminateAsync();
+            return Arc.Internal.CommandRunner.RunAsync(this.Context, parameters.Arguments);
         }
     }
 
-    private class ExampleLogFilter : ILogFilter
+    /*private class ExampleLogFilter : ILogFilter
     {
         public LogWriter? Filter(LogFilterContext context)
         {// Log source/Event id/LogLevel -> Filter() -> ILog
@@ -166,7 +148,7 @@ public class AppUnit : UnitBase, IUnitPreparable, IUnitExecutable
 
             return context.OriginalWriter;
         }
-    }
+    }*/
 
     public AppUnit(UnitContext context, ILogger<AppUnit> logger, UnitOptions options)
         : base(context)
@@ -175,26 +157,30 @@ public class AppUnit : UnitBase, IUnitPreparable, IUnitExecutable
         this.options = options;
     }
 
-    async Task IUnitPreparable.PrepareAsync(UnitContext unitContext, CancellationToken cancellationToken)
+    Task IUnitPreparable.PrepareAsync(UnitContext unitContext, CancellationToken cancellationToken)
     {
         this.logger.GetWriter()?.Write("Unit prepared.");
         this.logger.GetWriter()?.Write($"Program: {this.options.ProgramDirectory}");
         this.logger.GetWriter()?.Write($"Data: {this.options.DataDirectory}");
+        return Task.CompletedTask;
     }
 
-    async Task IUnitExecutable.StartAsync(UnitContext unitContext, CancellationToken cancellationToken)
+    Task IUnitExecutable.StartAsync(UnitContext unitContext, CancellationToken cancellationToken)
     {
         this.logger.GetWriter()?.Write("Unit started.");
+        return Task.CompletedTask;
     }
 
-    async Task IUnitExecutable.StopAsync(UnitContext unitContext, CancellationToken cancellationToken)
+    Task IUnitExecutable.StopAsync(UnitContext unitContext, CancellationToken cancellationToken)
     {
         this.logger.GetWriter()?.Write("Unit stopped.");
+        return Task.CompletedTask;
     }
 
-    async Task IUnitExecutable.TerminateAsync(UnitContext unitContext, CancellationToken cancellationToken)
+    Task IUnitExecutable.TerminateAsync(UnitContext unitContext, CancellationToken cancellationToken)
     {
         this.logger.GetWriter()?.Write("Unit terminated.");
+        return Task.CompletedTask;
     }
 
     private readonly ILogger logger;

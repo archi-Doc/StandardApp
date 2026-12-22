@@ -5,7 +5,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Arc.Threading;
 using Arc.Unit;
-using SimpleCommandLine;
 
 namespace StandardConsole;
 
@@ -85,27 +84,10 @@ public class ConsoleUnit : UnitBase, IUnitPreparable, IUnitExecutable
         {
         }
 
-        public async Task RunAsync(RunParameters parameters)
+        public Task RunAsync(RunParameters parameters)
         {
-            // Create optional instances
-            this.Context.CreateInstances();
-
-            await this.Context.SendPrepareAsync();
-            await this.Context.SendStartAsync();
-
-            var parserOptions = SimpleParserOptions.Standard with
-            {
-                ServiceProvider = this.Context.ServiceProvider,
-                RequireCommandName = false,
-                RejectUnknownOptionNames = true,
-            };
-
-            // Main
             // await SimpleParser.ParseAndRunAsync(this.Context.CommandTypes, "example -string test", parserOptions);
-            await SimpleParser.ParseAndExecute(this.Context.CommandTypes, parameters.Arguments, parserOptions);
-
-            await this.Context.SendStopAsync();
-            await this.Context.SendTerminateAsync();
+            return Arc.Internal.CommandRunner.RunAsync(this.Context, parameters.Arguments);
         }
     }
 
@@ -137,28 +119,32 @@ public class ConsoleUnit : UnitBase, IUnitPreparable, IUnitExecutable
         this.options = options;
     }
 
-    async Task IUnitPreparable.PrepareAsync(UnitContext unitContext, CancellationToken cancellationToken)
+    Task IUnitPreparable.PrepareAsync(UnitContext unitContext, CancellationToken cancellationToken)
     {
         this.logger.GetWriter()?.Write("Unit prepared.");
         this.logger.GetWriter()?.Write($"Program: {this.options.ProgramDirectory}");
         this.logger.GetWriter()?.Write($"Data: {this.options.DataDirectory}");
+        return Task.CompletedTask;
     }
 
-    async Task IUnitExecutable.StartAsync(UnitContext unitContext, CancellationToken cancellationToken)
+    Task IUnitExecutable.StartAsync(UnitContext unitContext, CancellationToken cancellationToken)
     {
         this.logger.GetWriter()?.Write("Unit started.");
+        return Task.CompletedTask;
     }
 
-    async Task IUnitExecutable.StopAsync(UnitContext unitContext, CancellationToken cancellationToken)
+    Task IUnitExecutable.StopAsync(UnitContext unitContext, CancellationToken cancellationToken)
     {
         this.logger.GetWriter()?.Write("Unit stopped.");
+        return Task.CompletedTask;
     }
 
-    async Task IUnitExecutable.TerminateAsync(UnitContext unitContext, CancellationToken cancellationToken)
+    Task IUnitExecutable.TerminateAsync(UnitContext unitContext, CancellationToken cancellationToken)
     {
         this.logger.GetWriter()?.Write("Unit terminated.");
+        return Task.CompletedTask;
     }
 
-    private ILogger<ConsoleUnit> logger;
-    private UnitOptions options;
+    private readonly ILogger<ConsoleUnit> logger;
+    private readonly UnitOptions options;
 }

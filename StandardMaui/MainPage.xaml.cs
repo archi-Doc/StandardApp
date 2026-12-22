@@ -7,18 +7,19 @@ namespace StandardMaui;
 /// </summary>
 public partial class MainPage : ContentPage
 {
-    private int count = 0;
+    private long count;
 
     public MainPage()
     {
         this.InitializeComponent();
     }
 
-    private void OnCounterClicked(object sender, EventArgs e)
+    private void OnCounterClicked(object? sender, EventArgs e)
     {
         this.count++;
 
-        this.CounterBtn.Text = this.count == 1 ? "Clicked 1 time" : $"Clicked {this.count} times";
-        SemanticScreenReader.Announce(this.CounterBtn.Text);
+        var text = this.count == 1 ? "Clicked 1 time" : $"Clicked {this.count} times";
+        this.CounterBtn.Text = text;
+        SemanticScreenReader.Announce(text);
     }
 }

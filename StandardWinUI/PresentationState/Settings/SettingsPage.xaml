@@ -25,7 +25,7 @@
         <Button Grid.Row="0" Grid.Column="1" Content="{Arc:Stringer Key=Settings.Open}" VerticalAlignment="Center" Command="{x:Bind State.OpenDataDirectoryCommand}" />
 
         <TextBlock Grid.Row="1" Grid.Column="0" Text="{Arc:Stringer Key=Settings.Language}" Padding="10" />
-        <DropDownButton x:Name="dropdownLanguage" Grid.Row="1" Grid.Column="1" Content="{x:Bind State.LanguageText, Mode=TwoWay}">
+        <DropDownButton x:Name="dropdownLanguage" Grid.Row="1" Grid.Column="1" Content="{x:Bind State.LanguageText, Mode=OneWay}">
             <DropDownButton.Flyout>
                 <MenuFlyout x:Name="menuLanguage" Placement="Bottom">
                 </MenuFlyout>
@@ -33,7 +33,7 @@
         </DropDownButton>
 
         <TextBlock Grid.Row="2" Grid.Column="0" Text="{Arc:Stringer Key=Settings.DisplayScaling}" Padding="10" />
-        <DropDownButton x:Name="dropdownScaling" Grid.Row="2" Grid.Column="1" Content="{x:Bind State.ViewScaleText, Mode=TwoWay}">
+        <DropDownButton x:Name="dropdownScaling" Grid.Row="2" Grid.Column="1" Content="{x:Bind State.ViewScaleText, Mode=OneWay}">
             <DropDownButton.Flyout>
                 <MenuFlyout x:Name="menuScaling" Placement="Bottom" />
             </DropDownButton.Flyout>

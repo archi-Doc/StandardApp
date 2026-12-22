@@ -65,13 +65,13 @@ public partial class MessageDialog : Window
         this.Result = parameters.Result;
     }
 
-    public async Task<MessageBoxResult> ShowDialogAsync()
+    public Task<MessageBoxResult> ShowDialogAsync()
     {
-        return await this.Dispatcher.InvokeAsync(() =>
+        return this.Dispatcher.InvokeAsync(() =>
         {
             this.ShowDialog();
             return this.Result;
-        });
+        }).Task;
     }
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
@@ -84,9 +84,6 @@ public partial class MessageDialog : Window
         this.SetupButtonImage();
         DialogHelper.AddButtons(this.PART_StackPanel, this.Button, this.Result, 10, this.Button_Click);
         this.Result = MessageBoxResult.None; // Closing the window without choosing a button (e.g. Alt+F4) is not a choice.
-
-        Arc.WinAPI.NativeMethods.SendKey(Arc.WinAPI.VirtualKeyCode.DOWN); // down arrow
-        Arc.WinAPI.NativeMethods.SendKey(Arc.WinAPI.VirtualKeyCode.UP); // up arrow
     }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
@@ -176,20 +173,19 @@ public partial class MessageDialog : Window
 
     private static BitmapSource? GetStockIconById(StockIconId id, StockIconFlags flag)
     {
-        BitmapSource? bitmapSource = null;
-        StockIconFlags flags = StockIconFlags.Handle | flag;
-
-        var info = default(StockIconInfo);
-        info.cbSize = (uint)Marshal.SizeOf<StockIconInfo>();
-
-        SHGetStockIconInfo(id, flags, ref info);
-
-        if (info.hIcon != nint.Zero)
+        var info = new StockIconInfo { cbSize = (uint)Marshal.SizeOf<StockIconInfo>() };
+        if (SHGetStockIconInfo(id, StockIconFlags.Handle | flag, ref info) < 0 || info.hIcon == nint.Zero)
         {
-            bitmapSource = Imaging.CreateBitmapSourceFromHIcon(info.hIcon, Int32Rect.Empty, null);
-            DestroyIcon(info.hIcon);
+            return null;
         }
 
-        return bitmapSource;
+        try
+        {
+            return Imaging.CreateBitmapSourceFromHIcon(info.hIcon, Int32Rect.Empty, null);
+        }
+        finally
+        {
+            DestroyIcon(info.hIcon);
+        }
     }
 }

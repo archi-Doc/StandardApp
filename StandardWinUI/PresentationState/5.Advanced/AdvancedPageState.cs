@@ -10,14 +10,8 @@ namespace StandardWinUI.PresentationState;
 /// <summary>
 /// Manages persisted numeric input, multiplication, and a cancellable exit command.
 /// </summary>
-public partial class AdvancedPageState : ObservableObject, IState
+public partial class AdvancedPageState : StatePageState, IState
 {
-    [ObservableProperty]
-    public partial string SourceText { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string DestinationText { get; set; } = string.Empty;
-
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ExitCommand))]
     public partial bool CanExit { get; set; } = true;
@@ -52,10 +46,9 @@ public partial class AdvancedPageState : ObservableObject, IState
         }
     }
 
-    [RelayCommand]
-    private void Multiply()
+    protected override void Multiply()
     { // this.app.UIDispatcherQueue.TryEnqueue(() => { });
-        this.DestinationText = int.TryParse(this.SourceText, out var value) ? (value * 3L).ToString() : string.Empty;
+        base.Multiply();
 
         this.CanExit = !this.CanExit;
     }
@@ -63,8 +56,7 @@ public partial class AdvancedPageState : ObservableObject, IState
     [RelayCommand(CanExecute = nameof(CanExit))]
     private async Task Exit()
     {
-        using var cts = new CancellationTokenSource();
-        cts.CancelAfter(2000);
+        using var cts = new CancellationTokenSource(2000);
 
         await this.app.TryExitAsync(cts.Token);
     }

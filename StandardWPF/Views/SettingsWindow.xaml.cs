@@ -64,13 +64,13 @@ public partial class SettingsWindow : Window
         this.Owner = owner;
         this.WindowStartupLocation = WindowStartupLocation.CenterOwner;
         this.ShowInTaskbar = false;
-        this.DataContext = this;
 
         Transformer.Instance.Register(this);
 
         // Load
         this.CurrentCulture = App.Settings.Culture;
         this.CurrentDisplayScaling = App.Settings.DisplayScaling;
+        this.DataContext = this;
 
         this.SetInformation();
     }

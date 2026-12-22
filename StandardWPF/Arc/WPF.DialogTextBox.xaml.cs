@@ -21,7 +21,7 @@ namespace Arc.WPF;
 
 public delegate bool TextValidator(ref string text); // Delegate to validate text. true:valid, false:invalid.
 
-public delegate Task<string> AsyncTextValidator(string text); // Asynchronous version. null:invalid non-null:valid.
+public delegate Task<string?> AsyncTextValidator(string text); // Asynchronous version. null:invalid non-null:valid.
 
 /// <summary>
 /// Specifies text input, validation callbacks, and dialog buttons.
@@ -34,8 +34,8 @@ public struct TextInputDialogParameters
     public MessageBoxResult Result;
     public string Text;
     public int TextMaxLength; // max length. 0=no limit
-    public TextValidator ValidateText;
-    public AsyncTextValidator ValidateTextAsync;  // public TaskCompletionSource<DialogStringResult> TCS;
+    public TextValidator? ValidateText;
+    public AsyncTextValidator? ValidateTextAsync;  // public TaskCompletionSource<DialogStringResult> TCS;
 }
 
 /// <summary>
@@ -71,9 +71,9 @@ public partial class TextInputDialog : Window
 
     public string Text { get; private set; }
 
-    public TextValidator ValidateText { get; private set; }
+    public TextValidator? ValidateText { get; private set; }
 
-    public AsyncTextValidator ValidateTextAsync { get; private set; }
+    public AsyncTextValidator? ValidateTextAsync { get; private set; }
 
     private bool isProcessing; // True while the text is being validated.
 
@@ -82,7 +82,7 @@ public partial class TextInputDialog : Window
         this.InitializeComponent();
 
         DialogHelper.Initialize(this, owner);
-        if (parameters.TextMaxLength != 0)
+        if (parameters.TextMaxLength > 0)
         {
             this.textBox.MaxLength = parameters.TextMaxLength;
         }
@@ -91,7 +91,7 @@ public partial class TextInputDialog : Window
         this.Message = DialogHelper.GetMessage(parameters.MessageHash, parameters.Message);
         this.Button = parameters.Button;
         this.Result = parameters.Result;
-        this.Text = parameters.Text;
+        this.Text = parameters.Text ?? string.Empty;
         this.ValidateText = parameters.ValidateText;
         this.ValidateTextAsync = parameters.ValidateTextAsync;
 
@@ -113,30 +113,6 @@ public partial class TextInputDialog : Window
         this.DragMove();
     }
 
-    private async Task<bool> Process()
-    { // true: success, false: fail
-        string t = this.textBox.Text;
-        bool flag = this.ValidateText == null || this.ValidateText(ref t); // validate.
-        if (flag && this.ValidateTextAsync != null)
-        {
-            t = await this.ValidateTextAsync(t); // validate async
-        }
-
-        if (t != null)
-        {
-            this.textBox.Text = t; // Set textbox.
-        }
-
-        if (!flag || t == null)
-        { // fail
-            this.FocusTextBox();
-            return false;
-        }
-
-        this.Text = t;
-        return true;
-    }
-
     private async Task TryClose(MessageBoxResult result)
     {
         if (result == MessageBoxResult.OK || result == MessageBoxResult.Yes)
@@ -149,13 +125,34 @@ public partial class TextInputDialog : Window
             this.isProcessing = true;
             try
             {
-                if (!await this.Process() || !this.IsVisible)
-                {// Invalid text, or the dialog was closed during the validation.
+                var text = this.textBox.Text;
+                var valid = this.ValidateText == null || this.ValidateText(ref text);
+                if (valid && this.ValidateTextAsync != null)
+                {
+                    this.textBox.IsReadOnly = true;
+                    text = await this.ValidateTextAsync(text);
+                    if (!this.IsVisible)
+                    {
+                        return;
+                    }
+                }
+
+                if (!valid || text is null)
+                {
+                    if (text is not null)
+                    {
+                        this.textBox.Text = text;
+                    }
+
+                    this.FocusTextBox();
                     return;
                 }
+
+                this.Text = text;
             }
             finally
             {
+                this.textBox.IsReadOnly = false;
                 this.isProcessing = false;
             }
         }
@@ -185,8 +182,7 @@ public partial class TextInputDialog : Window
             var result = DialogHelper.GetEscapeResult(this.Button);
             if (result != MessageBoxResult.None)
             {
-                this.Result = result;
-                this.Close();
+                await this.TryClose(result);
             }
         }
         else if (e.Key == Key.Enter)

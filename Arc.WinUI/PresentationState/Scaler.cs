@@ -1,6 +1,5 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
-using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using CommunityToolkit.WinUI;
 using CommunityToolkit.WinUI.Controls;
@@ -17,7 +16,19 @@ public static class Scaler
 {
     public const double DialogButtonFontSize = 14.0d;
 
-    public static double ViewScale { get; set; } = 1.0d;
+    public static double ViewScale
+    {
+        get;
+        set
+        {
+            var scale = double.IsFinite(value) && value > 0 ? value : 1.0d;
+            if (field != scale)
+            {
+                field = scale;
+                dialogButtonStyle = null;
+            }
+        }
+    } = 1.0d;
 
     public static Style DialogButtonStyle
     {
@@ -35,27 +46,26 @@ public static class Scaler
         }
     }
 
-    private static object syncObject = new();
-    private static LinkedList<Item> items = new();
+    private static readonly ConditionalWeakTable<LayoutTransformControl, Item> Items = new();
     private static Style? dialogButtonStyle;
 
-    private record Item(WeakReference<LayoutTransformControl> ControlReference)
+    private sealed class Item
     {
         private double previousScale = 1;
 
         public void LoadedEventHandler(object sender, RoutedEventArgs e)
-        {
-            if (sender is LayoutTransformControl layoutTransform &&
-                this.previousScale != ViewScale)
-            {
-                layoutTransform.Transform = new ScaleTransform
-                {
-                    ScaleX = ViewScale,
-                    ScaleY = ViewScale,
-                };
+            => this.Apply((LayoutTransformControl)sender);
 
-                this.previousScale = ViewScale;
+        public void Apply(LayoutTransformControl control)
+        {
+            var scale = ViewScale;
+            if (this.previousScale == scale)
+            {
+                return;
             }
+
+            control.Transform = new ScaleTransform { ScaleX = scale, ScaleY = scale };
+            this.previousScale = scale;
         }
     }
 
@@ -63,38 +73,24 @@ public static class Scaler
 
     public static void Register(LayoutTransformControl layoutTransformControl)
     {
-        lock (syncObject)
+        if (!Items.TryGetValue(layoutTransformControl, out var item))
         {
-            var item = new Item(new(layoutTransformControl));
-            items.AddLast(item);
+            item = new Item();
+            Items.Add(layoutTransformControl, item);
             layoutTransformControl.Loaded += item.LoadedEventHandler;
+        }
+
+        if (layoutTransformControl.IsLoaded)
+        {
+            item.Apply(layoutTransformControl);
         }
     }
 
     public static void Refresh()
     {
-        lock (syncObject)
+        foreach (var (control, item) in Items)
         {
-            dialogButtonStyle = default;
-
-            LinkedListNode<Item>? node, nextNode;
-            node = items.First;
-            while (node is not null)
-            {
-                nextNode = node.Next;
-
-                if (node.Value.ControlReference.TryGetTarget(out var layoutTransform))
-                {
-                    node.Value.LoadedEventHandler(layoutTransform, default!);
-                    layoutTransform.UpdateLayout();
-                }
-                else
-                {
-                    items.Remove(node);
-                }
-
-                node = nextNode;
-            }
+            item.Apply(control);
         }
     }
 

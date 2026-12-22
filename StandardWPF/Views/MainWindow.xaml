@@ -74,8 +74,6 @@
                 <Button x:Name="button4" Content="info" HorizontalAlignment="Left" Height="auto" VerticalAlignment="Top" Width="auto" Command="{Binding SendMessageIdCommand}" CommandParameter="Information"/>
                 <Button x:Name="buttonSettings" Content="{Arc:Stringer Button.Settings}"  HorizontalAlignment="Left" Height="auto" VerticalAlignment="Top" Width="auto"  Command="{Binding SendMessageIdCommand}" CommandParameter="Settings" />
                 <Button x:Name="buttonDataFolder" Content="{Arc:Stringer Button.DataFolder}"  HorizontalAlignment="Left" Height="auto" VerticalAlignment="Top" Width="auto"  Command="{Binding SendMessageIdCommand}" CommandParameter="DataFolder" />
-                <Button x:Name="buttonCrossChannel" Content="CrossChannel"  HorizontalAlignment="Left" Height="auto" VerticalAlignment="Top" Width="auto"  Command="{Binding TestCrossChannelCommand}"/>
-                <Button x:Name="buttonCrossChannel2" Content="CrossChannel2"  HorizontalAlignment="Left" Height="auto" VerticalAlignment="Top" Width="auto"  Command="{Binding TestCrossChannel2Command}"/>
                 <Button x:Name="button5" Content="exit without confirmation" HorizontalAlignment="Left" Height="auto"  VerticalAlignment="Top" Width="auto" Command="{Binding SendMessageIdCommand}" CommandParameter="ExitWithoutConfirmation"/>
             </StackPanel>
 

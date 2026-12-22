@@ -46,15 +46,15 @@ public class App : AppBase
     /// <summary>
     /// Gets the settings for the application.
     /// </summary>
-    public AppSettings Settings { get; private set; } = new();
+    public AppSettings Settings { get; }
 
     private bool isConfirmingExit; // Accessed only from the UI thread.
 
-    private void LoadCrystalData()
+    private AppSettings LoadCrystalData()
     {
         var crystalControl = this.GetService<CrystalControl>();
         crystalControl.PrepareAndLoad(false).Wait();
-        this.Settings = crystalControl.GetCrystal<AppSettings>().Data;
+        return crystalControl.GetCrystal<AppSettings>().Data;
     }
 
     /// <summary>
@@ -139,7 +139,7 @@ public class App : AppBase
         this.UIDispatcherQueue = EntryPoint.UIDispatcherQueue;
 
         this.LoadStrings();
-        this.LoadCrystalData();
+        this.Settings = this.LoadCrystalData();
         this.PrepareCulture();
 
         // Version

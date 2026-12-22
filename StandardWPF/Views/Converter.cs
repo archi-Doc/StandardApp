@@ -19,7 +19,7 @@ public class DateTimeToStringConverter : IValueConverter
     {
         if (value is DateTime dt)
         {
-            return dt.Ticks == 0 ? string.Empty : dt.ToLocalTime().ToString(HashedString.Get("App.DateTime"));
+            return dt.Ticks == 0 ? string.Empty : dt.ToLocalTime().ToString(HashedString.Get(Hashed.App.DateTime), culture);
         }
 
         return System.Windows.DependencyProperty.UnsetValue;
@@ -40,20 +40,17 @@ public class DisplayScalingToStringConverter : IValueConverter
     {
         if (value is double d)
         {
-            return (d * 100).ToString("F0", culture) + "%";
+            return string.Create(culture, $"{d * 100:F0}%");
         }
-#if XAMARIN
-        return null;;
-#else
+
         return System.Windows.DependencyProperty.UnsetValue;
-#endif
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
     {
         if (value is string st &&
-            double.TryParse(st.TrimEnd('%', ' '), System.Globalization.NumberStyles.Float | System.Globalization.NumberStyles.AllowThousands, culture, out var percent) &&
-            double.IsFinite(percent) && percent > 0)
+            double.TryParse(st.AsSpan().TrimEnd("% "), System.Globalization.NumberStyles.Float | System.Globalization.NumberStyles.AllowThousands, culture, out var percent) &&
+            double.IsFinite(percent) && percent / 100 > 0)
         {
             return percent / 100;
         }
@@ -73,11 +70,8 @@ public class CultureToStringConverter : IValueConverter
         {
             return HashedString.Get(st == "ja" ? "Language.Ja" : "Language.En"); // default = english
         }
-#if XAMARIN
-        return null;;
-#else
+
         return System.Windows.DependencyProperty.UnsetValue;
-#endif
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)

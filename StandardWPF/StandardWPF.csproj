@@ -13,6 +13,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\DesktopProcess.cs" Link="Shared\DesktopProcess.cs" />
+    <Compile Include="..\Shared\Dpi.cs" Link="Shared\Dpi.cs" />
+    <Compile Include="..\Shared\LocalizationTargets.cs" Link="Shared\LocalizationTargets.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Remove="Generated\*" />
   </ItemGroup>
 

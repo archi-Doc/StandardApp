@@ -1,6 +1,5 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -43,13 +42,7 @@ public static class UIHelper
     public static void OpenBrowser(string url)
     {
         // hack because of this: https://github.com/dotnet/corefx/issues/10361
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
-            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-        {
-            throw new ArgumentException("An absolute HTTP or HTTPS URL is required.", nameof(url));
-        }
-
-        Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+        Arc.Internal.DesktopProcess.OpenBrowser(url);
     }
 
     /// <summary>
@@ -59,34 +52,21 @@ public static class UIHelper
     /// <returns><see langword="true"/> if another instance is running (the caller should exit); otherwise, <see langword="false"/> (the mutex is acquired).</returns>
     public static bool TryActivateRunningInstance(Mutex mutex)
     {
-        try
+        if (Arc.Internal.DesktopProcess.TryAcquire(mutex))
         {
-            if (mutex.WaitOne(0, false))
-            {
-                return false;
-            }
-        }
-        catch (AbandonedMutexException)
-        {
-            // The previous owner exited without releasing the mutex; this thread now owns it.
             return false;
         }
 
         mutex.Close(); // Release mutex.
 
-        using var prevProcess = Arc.Internal.WinAPI.GetPreviousProcess();
-        if (prevProcess != null)
+        var handle = Arc.Internal.DesktopProcess.FindPreviousWindow(out _);
+        if (handle != nint.Zero)
         {
-            var handle = prevProcess.MainWindowHandle; // The window handle that associated with the previous process.
             // if (handle == IntPtr.Zero)
             // {
             //    handle = Arc.Internal.WinAPI.GetWindowHandle(prevProcess.Id, title); // Get handle.
             // }
-
-            if (handle != nint.Zero)
-            {
-                Arc.Internal.WinAPI.ActivateWindow(handle);
-            }
+            Arc.Internal.WinAPI.ActivateWindow(handle);
         }
 
         return true;

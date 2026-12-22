@@ -1,6 +1,7 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
@@ -268,28 +269,60 @@ public static class ObservableCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(collection);
         ArgumentNullException.ThrowIfNull(comparison);
-        var sortedIndices = new int[collection.Count];
-        for (var i = 0; i < sortedIndices.Length; i++)
+        var count = collection.Count;
+        for (var i = 1; i < count; i++)
         {
-            sortedIndices[i] = i;
-        }
-
-        var currentIndices = (int[])sortedIndices.Clone();
-        Array.Sort(sortedIndices, (left, right) =>
-        {
-            var result = comparison(collection[left], collection[right]);
-            return result != 0 ? result : left.CompareTo(right);
-        });
-
-        for (var i = 0; i < sortedIndices.Length; i++)
-        {
-            var oldIndex = Array.IndexOf(currentIndices, sortedIndices[i], i);
-            if (oldIndex != i)
+            if (comparison(collection[i - 1], collection[i]) > 0)
             {
-                collection.Move(oldIndex, i);
-                Array.Copy(currentIndices, i, currentIndices, i + 1, oldIndex - i);
-                currentIndices[i] = sortedIndices[i];
+                SortUnordered(collection, comparison);
+                return;
             }
+        }
+    }
+
+    private static void SortUnordered<T>(ObservableCollection<T> collection, Comparison<T> comparison)
+    {
+        var count = collection.Count;
+        int[]? rented = null;
+        Span<int> indices = count <= 128 ? stackalloc int[count * 2] : (rented = ArrayPool<int>.Shared.Rent(checked(count * 2)));
+        try
+        {
+            var sorted = indices[..count];
+            var current = indices.Slice(count, count);
+            for (var i = 0; i < count; i++)
+            {
+                sorted[i] = current[i] = i;
+            }
+
+            sorted.Sort(new IndexComparer<T>(collection, comparison));
+            for (var i = 0; i < count; i++)
+            {
+                if (current[i] == sorted[i])
+                {
+                    continue;
+                }
+
+                var offset = current[i..].IndexOf(sorted[i]);
+                collection.Move(i + offset, i);
+                current.Slice(i, offset).CopyTo(current[(i + 1)..]);
+                current[i] = sorted[i];
+            }
+        }
+        finally
+        {
+            if (rented != null)
+            {
+                ArrayPool<int>.Shared.Return(rented);
+            }
+        }
+    }
+
+    private readonly struct IndexComparer<T>(ObservableCollection<T> collection, Comparison<T> comparison) : IComparer<int>
+    {
+        public int Compare(int x, int y)
+        {
+            var result = comparison(collection[x], collection[y]);
+            return result != 0 ? result : x.CompareTo(y);
         }
     }
 }
@@ -381,8 +414,9 @@ public class DragDropListView : ListView
         if ((this.dragItem != null) && (this.dragGhost != null))
         { // move ghost
             var p = Arc.WinAPI.NativeMethods.GetNowPosition(this); // var loc = dragItem.PointFromScreen(this.PointToScreen(new Point(0, 0)));
-            this.dragGhost.LeftOffset = p.X; // - loc.X;
-            this.dragGhost.TopOffset = p.Y; // - loc.Y;
+            this.dragGhost.MoveTo(p);
+            // - loc.X;
+            // - loc.Y;
         }
 
         base.OnQueryContinueDrag(e);
@@ -394,8 +428,8 @@ public class DragDropListView : ListView
         { // check dragItem
             var dropPos = e.GetPosition(this);
             var count = this.Items.Count;
-            var index = this.Items.IndexOf(this.dragItem.Content);
-            if (count >= 2)
+            var index = this.ItemContainerGenerator.IndexFromContainer(this.dragItem);
+            if (index >= 0 && count >= 2)
             { // 2つ以上の場合のみ
                 for (int i = 0; i < count; i++)
                 {
@@ -405,7 +439,7 @@ public class DragDropListView : ListView
                         continue;
                     }
 
-                    var pos = this.PointFromScreen(item.PointToScreen(new Point(0, item.ActualHeight / 2)));
+                    var pos = item.TranslatePoint(new Point(0, item.ActualHeight / 2), this);
                     if (dropPos.Y < pos.Y)
                     {
                         // i が入れ換え先のインデックス
@@ -511,6 +545,18 @@ public class DragAdorner : Adorner
         result.Children.Add(base.GetDesiredTransform(transform));
         result.Children.Add(new TranslateTransform(this.leftOffset, this.topOffset));
         return result;
+    }
+
+    internal void MoveTo(Point position)
+    {
+        var left = position.X - this.xCenter;
+        var top = position.Y - this.yCenter;
+        if (left != this.leftOffset || top != this.topOffset)
+        {
+            this.leftOffset = left;
+            this.topOffset = top;
+            this.UpdatePosition();
+        }
     }
 
     protected override Visual GetVisualChild(int index)
