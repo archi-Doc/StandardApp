@@ -5,6 +5,9 @@ jobs:
   publish:
     name: Build, Pack & Publish
     runs-on: windows-latest
+    permissions:
+      contents: read # actions/checkout
+      id-token: write # Trusted Publishing (GitHub OIDC token)
 
     steps:
     - uses: actions/checkout@v5
@@ -23,9 +26,15 @@ jobs:
     - name: Package
       run: dotnet pack Arc.WinUI/Arc.WinUI.csproj -c Release -o ./nupkg
 
+    - name: NuGet login (OIDC -> temporary API key)
+      uses: NuGet/login@v1
+      id: login
+      with:
+        user: ${{ secrets.NUGET_USER }} # nuget.org username (profile name), not an email address
+
     - name: Publish
       run: |
         for %%f in (nupkg\*.nupkg) do (
-          dotnet nuget push "%%f" -k "${{ secrets.NUGET_API_KEY }}" -s https://api.nuget.org/v3/index.json
+          dotnet nuget push "%%f" -k "${{ steps.login.outputs.NUGET_API_KEY }}" -s https://api.nuget.org/v3/index.json
         )
       shell: cmd
