@@ -251,15 +251,15 @@ public partial class DipRect
     }
 }
 
-/// <summary>
-/// Native (Win32) methods.
-/// </summary>
+/// <content>
+/// Provides window placement interop.
+/// </content>
 public partial class NativeMethods
 {
     [DllImport("user32.dll")]
-    internal static extern bool SetWindowPlacement(IntPtr hWnd, [In] ref WINDOWPLACEMENT lpwndpl);
+    internal static extern bool SetWindowPlacement(nint hWnd, [In] ref WINDOWPLACEMENT lpwndpl);
 
-    internal static bool GetWindowPlacement(IntPtr hWnd, out WINDOWPLACEMENT lpwndpl)
+    internal static bool GetWindowPlacement(nint hWnd, out WINDOWPLACEMENT lpwndpl)
     {
         lpwndpl = new WINDOWPLACEMENT { length = Marshal.SizeOf<WINDOWPLACEMENT>() };
         return GetWindowPlacementNative(hWnd, ref lpwndpl);
@@ -267,7 +267,7 @@ public partial class NativeMethods
 
     [DllImport("user32.dll", EntryPoint = "GetWindowPlacement", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetWindowPlacementNative(IntPtr hWnd, ref WINDOWPLACEMENT lpwndpl);
+    private static extern bool GetWindowPlacementNative(nint hWnd, ref WINDOWPLACEMENT lpwndpl);
 }
 
 /// <summary>

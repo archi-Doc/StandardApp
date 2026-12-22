@@ -177,12 +177,12 @@ public static partial class App
             if (prevProcess != null)
             {
                 var handle = prevProcess.MainWindowHandle; // The window handle that associated with the previous process.
-                if (handle == IntPtr.Zero)
+                if (handle == nint.Zero)
                 {
                     handle = Arc.WinAPI.NativeMethods.GetWindowHandle(prevProcess.Id, Title); // Get handle.
                 }
 
-                if (handle != IntPtr.Zero)
+                if (handle != nint.Zero)
                 {
                     Arc.WinAPI.NativeMethods.ActivateWindow(handle);
                 }

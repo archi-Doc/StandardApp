@@ -28,8 +28,6 @@ public partial class MainViewModel
 
     public TestItem.GoshujinClass TestItems { get; } = App.Settings.TestItems;
 
-    private IMainViewService ViewService => App.Resolve<IMainViewService>(); // To avoid a circular dependency, get an instance when necessary.
-
     [Link(AutoNotify = true, GenerateValue = true)]
     private bool hideDialogButton;
 
@@ -77,7 +75,7 @@ public partial class MainViewModel
     {
         get
         {
-            return (this.addItemCommand != null) ? this.addItemCommand : this.addItemCommand = new DelegateCommand(
+            return this.addItemCommand ??= new DelegateCommand(
                 () =>
                 {
                     if (this.TestItems.QueueChain.Count >= 5)
@@ -150,7 +148,7 @@ public partial class MainViewModel
     {
         get
         {
-            return (this.sendMessageIdCommand != null) ? this.sendMessageIdCommand : this.sendMessageIdCommand = new DelegateCommand<string>(
+            return this.sendMessageIdCommand ??= new DelegateCommand<string>(
                 (param) =>
                 { // execute
                     if (param != null)
@@ -329,6 +327,8 @@ public partial class MainViewModel
                 () => this.IsToggleBrushColorEnabledValue).ObservesProperty(() => this.IsToggleBrushColorEnabledValue);
         }
     }
+
+    private IMainViewService ViewService => App.Resolve<IMainViewService>(); // To avoid a circular dependency, get an instance when necessary.
 
     private void ExitWithoutConfirmationAfterDelay()
     {

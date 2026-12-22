@@ -104,7 +104,7 @@ public class StringerFormatConverter : IMultiValueConverter
         return string.Format(culture, format, values);
     }
 
-    public object[] ConvertBack(object values, Type[] targetType, object parameter, CultureInfo culture)
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)
     {
         return Array.Empty<object>();
     }
@@ -555,9 +555,9 @@ public class DragAdorner : Adorner
         return this.child;
     }
 
-    protected override Size MeasureOverride(Size finalSize)
+    protected override Size MeasureOverride(Size constraint)
     {
-        this.child.Measure(finalSize);
+        this.child.Measure(constraint);
         return this.child.DesiredSize;
     }
 

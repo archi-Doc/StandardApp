@@ -27,15 +27,13 @@ public partial class SettingsWindow : Window
 
     public List<double> DisplayScalingOptions { get; private set; } = new List<double>() { 0.25, 0.333, 0.5, 0.667, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 5 };
 
-    private IMainViewService ViewService => App.Resolve<IMainViewService>(); // To avoid a circular dependency, get an instance when necessary.
-
     private DelegateCommand<string>? showLicenseCommand;
 
     public DelegateCommand<string> ShowLicenseCommand
     {
         get
         {
-            return (this.showLicenseCommand != null) ? this.showLicenseCommand : this.showLicenseCommand = new DelegateCommand<string>(
+            return this.showLicenseCommand ??= new DelegateCommand<string>(
                 (name) =>
                 {// execute
                     if (name != null)
@@ -51,6 +49,8 @@ public partial class SettingsWindow : Window
                 });
         }
     }
+
+    private IMainViewService ViewService => App.Resolve<IMainViewService>(); // To avoid a circular dependency, get an instance when necessary.
 
     public SettingsWindow(IMainViewService viewService)
     {

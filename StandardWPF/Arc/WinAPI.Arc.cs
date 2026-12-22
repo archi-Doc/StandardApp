@@ -31,7 +31,7 @@ public static class IntPtrExtensions
     /// </summary>
     /// <param name="value">The value.</param>
     /// <returns>The low-order word.</returns>
-    public static ushort GetLowWord(this IntPtr value)
+    public static ushort GetLowWord(this nint value)
     {
         return (ushort)((uint)value & 0xffff);
     }
@@ -41,7 +41,7 @@ public static class IntPtrExtensions
     /// </summary>
     /// <param name="value">The value.</param>
     /// <returns>The high-order word.</returns>
-    public static ushort GetHighWord(this IntPtr value)
+    public static ushort GetHighWord(this nint value)
     {
         return (ushort)((uint)value >> 16);
     }
@@ -60,30 +60,46 @@ public static class ClipboardFormats
 /// </summary>
 public partial class NativeMethods
 {
-    [DllImport("shell32.dll")]
-    internal static extern IntPtr ILCombine(IntPtr pidl1, IntPtr pidl2);
+    public static void RemoveIcon(Window window)
+    {
+        // Get this window's handle
+        nint hwnd = new WindowInteropHelper(window).Handle;
+
+        // Change the extended window style to not show a window icon
+        int extendedStyle = GetWindowLong(hwnd, GWL_EXSTYLE);
+        SetWindowLong(hwnd, GWL_EXSTYLE, extendedStyle | WS_EX_DLGMODALFRAME);
+
+        // Update the window's non-client area to reflect the changes
+        SetWindowPos(hwnd, nint.Zero, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+
+        SendMessage(hwnd, WM_SETICON, (nint)1, nint.Zero);
+        SendMessage(hwnd, WM_SETICON, nint.Zero, nint.Zero);
+    }
 
     [DllImport("shell32.dll")]
-    internal static extern void ILFree(IntPtr pidl);
+    internal static extern nint ILCombine(nint pidl1, nint pidl2);
 
     [DllImport("shell32.dll")]
-    internal static extern uint SHGetNameFromIDList(IntPtr pidl, SIGDN sigdnName, [Out, MarshalAs(UnmanagedType.LPWStr)] out string str);
+    internal static extern void ILFree(nint pidl);
+
+    [DllImport("shell32.dll")]
+    internal static extern uint SHGetNameFromIDList(nint pidl, SIGDN sigdnName, [Out, MarshalAs(UnmanagedType.LPWStr)] out string str);
 
     [DllImport("shell32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    internal static extern bool SHGetPathFromIDListW(IntPtr pidl, [MarshalAs(UnmanagedType.LPTStr)] StringBuilder pszPath);
+    internal static extern bool SHGetPathFromIDListW(nint pidl, [MarshalAs(UnmanagedType.LPTStr)] StringBuilder pszPath);
 
     [DllImport("kernel32.dll")]
     internal static extern EXECUTION_STATE SetThreadExecutionState(EXECUTION_STATE esFlags);
 
     [DllImport("kernel32.dll", SetLastError = true)]
-    internal static extern IntPtr GetCurrentProcess();
+    internal static extern nint GetCurrentProcess();
 
     [DllImport("advapi32.dll", SetLastError = true)]
-    internal static extern bool OpenProcessToken(IntPtr processHandle, uint desiredAccess, out IntPtr tokenHandle);
+    internal static extern bool OpenProcessToken(nint processHandle, uint desiredAccess, out nint tokenHandle);
 
     [DllImport("kernel32.dll", SetLastError = true)]
-    internal static extern bool CloseHandle(IntPtr hObject);
+    internal static extern bool CloseHandle(nint hObject);
 
     [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Auto)]
     internal static extern bool LookupPrivilegeValue(string? lpSystemName, string lpName, out long lpLuid);
@@ -97,7 +113,7 @@ public partial class NativeMethods
     }
 
     [DllImport("advapi32.dll", SetLastError = true)]
-    internal static extern bool AdjustTokenPrivileges(IntPtr tokenHandle, bool disableAllPrivileges, ref TOKEN_PRIVILEGES newState, int bufferLength, IntPtr previousState, IntPtr returnLength);
+    internal static extern bool AdjustTokenPrivileges(nint tokenHandle, bool disableAllPrivileges, ref TOKEN_PRIVILEGES newState, int bufferLength, nint previousState, nint returnLength);
 
     [DllImport("user32.dll", SetLastError = true)]
     internal static extern bool ExitWindowsEx(ExitWindows uFlags, int dwReason);
@@ -114,15 +130,15 @@ public partial class NativeMethods
             return;
         }
 
-        IntPtr procHandle = GetCurrentProcess();
+        nint procHandle = GetCurrentProcess();
 
-        IntPtr tokenHandle;
+        nint tokenHandle;
         OpenProcessToken(procHandle, TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, out tokenHandle);
         TOKEN_PRIVILEGES tp = default(TOKEN_PRIVILEGES);
         tp.Attributes = SE_PRIVILEGE_ENABLED;
         tp.PrivilegeCount = 1;
         LookupPrivilegeValue(null, SE_SHUTDOWN_NAME, out tp.Luid);
-        AdjustTokenPrivileges(tokenHandle, false, ref tp, 0, IntPtr.Zero, IntPtr.Zero);
+        AdjustTokenPrivileges(tokenHandle, false, ref tp, 0, nint.Zero, nint.Zero);
 
         CloseHandle(tokenHandle);
     }
@@ -150,7 +166,7 @@ public partial class NativeMethods
         }
 
         var b = data.ToArray();
-        IntPtr p = Marshal.AllocHGlobal(b.Length);
+        nint p = Marshal.AllocHGlobal(b.Length);
         try
         {
             Marshal.Copy(b, 0, p, b.Length);
@@ -161,7 +177,7 @@ public partial class NativeMethods
 
             // Get parent folder.
             int offset = sizeof(uint);
-            IntPtr parentpidl = IntPtr.Add(p, Marshal.ReadInt32(p, offset));
+            nint parentpidl = nint.Add(p, Marshal.ReadInt32(p, offset));
             SIGDN sigdn = SIGDN.DESKTOPABSOLUTEPARSING;
 
             // SHGetNameFromIDList(parentpidl, sigdn, out ts);
@@ -170,8 +186,8 @@ public partial class NativeMethods
             for (int n = 0; n < cidl; ++n)
             {
                 offset += sizeof(uint);
-                IntPtr relpidl = IntPtr.Add(p, Marshal.ReadInt32(p, offset));
-                IntPtr abspidl = ILCombine(parentpidl, relpidl);
+                nint relpidl = nint.Add(p, Marshal.ReadInt32(p, offset));
+                nint abspidl = ILCombine(parentpidl, relpidl);
                 SHGetNameFromIDList(abspidl, sigdn, out result[n]);
                 ILFree(abspidl);
             }
@@ -185,22 +201,22 @@ public partial class NativeMethods
     }
 
     [DllImport("shell32.dll")]
-    internal static extern IntPtr ShellExecute(IntPtr hwnd, string lpOperation, string lpFile, string lpParameters, string lpDirectory, ShowCommands nShowCmd);
+    internal static extern nint ShellExecute(nint hwnd, string lpOperation, string lpFile, string lpParameters, string lpDirectory, ShowCommands nShowCmd);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    internal static extern IntPtr MonitorFromWindow(IntPtr hwnd, MonitorDefaultTo dwFlags);
+    internal static extern nint MonitorFromWindow(nint hwnd, MonitorDefaultTo dwFlags);
 
     [DllImport("SHCore.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
-    internal static extern void GetDpiForMonitor(IntPtr hmonitor, MonitorDpiType dpiType, ref uint dpiX, ref uint dpiY);
+    internal static extern void GetDpiForMonitor(nint hmonitor, MonitorDpiType dpiType, ref uint dpiX, ref uint dpiY);
 
     [DllImport("User32.dll", CharSet = CharSet.Auto)]
-    internal static extern bool GetMonitorInfo(IntPtr hmonitor, [In, Out] MONITORINFOEX info);
+    internal static extern bool GetMonitorInfo(nint hmonitor, [In, Out] MONITORINFOEX info);
 
     /// <summary>
     /// Get the dots per inch (dpi) of a display.
     /// </summary>
     /// <returns>True if the correct dpi value is obtained.</returns>
-    internal static bool GetMonitorDpi(IntPtr hwnd, out double dpiX, out double dpiY)
+    internal static bool GetMonitorDpi(nint hwnd, out double dpiX, out double dpiY)
     {
         try
         {
@@ -251,16 +267,16 @@ public partial class NativeMethods
     /// <summary>
     /// Brings the window into the foreground and activates the window.
     /// </summary>
-    internal static void ActivateWindow(IntPtr hWnd)
+    internal static void ActivateWindow(nint hWnd)
     {
-        if (hWnd == IntPtr.Zero)
+        if (hWnd == nint.Zero)
         {
             return;
         }
 
         if (!IsWindowVisible(hWnd))
         {
-            SendMessage(hWnd, 0x0018 /*WM_SHOWWINDOW*/, IntPtr.Zero, new IntPtr(3 /*SW_PARENTOPENING*/));
+            SendMessage(hWnd, 0x0018 /*WM_SHOWWINDOW*/, nint.Zero, (nint)3 /*SW_PARENTOPENING*/);
             ShowWindowAsync(hWnd, (int)ShowCommands.SW_SHOW);
         }
 
@@ -272,16 +288,16 @@ public partial class NativeMethods
         SetForegroundWindow(hWnd);
     }
 
-    internal static void ActivateWindowForce(IntPtr hWnd)
+    internal static void ActivateWindowForce(nint hWnd)
     {
-        if (hWnd == IntPtr.Zero)
+        if (hWnd == nint.Zero)
         {
             return;
         }
 
         if (!IsWindowVisible(hWnd))
         {
-            SendMessage(hWnd, 0x0018 /*WM_SHOWWINDOW*/, IntPtr.Zero, new IntPtr(3 /*SW_PARENTOPENING*/));
+            SendMessage(hWnd, 0x0018 /*WM_SHOWWINDOW*/, nint.Zero, (nint)3 /*SW_PARENTOPENING*/);
             ShowWindowAsync(hWnd, (int)ShowCommands.SW_SHOW);
         }
 
@@ -291,7 +307,7 @@ public partial class NativeMethods
         }
 
         // Get a window handle of the foreground window.
-        IntPtr forehWnd = GetForegroundWindow();
+        nint forehWnd = GetForegroundWindow();
         if (forehWnd == hWnd)
         {
             return;
@@ -321,7 +337,7 @@ public partial class NativeMethods
 
         // Move the window to the top.
         SetForegroundWindow(hWnd);
-        SetWindowPos(hWnd, (IntPtr)HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW | SWP_ASYNCWINDOWPOS);
+        SetWindowPos(hWnd, (nint)HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW | SWP_ASYNCWINDOWPOS);
         BringWindowToTop(hWnd);
         ShowWindowAsync(hWnd, (int)ShowCommands.SW_SHOW);
         SetFocus(hWnd);
@@ -337,9 +353,9 @@ public partial class NativeMethods
         }
     }
 
-    internal static IntPtr GetWindowHandle(int pid, string title)
+    internal static nint GetWindowHandle(int pid, string title)
     {
-        var result = IntPtr.Zero;
+        var result = nint.Zero;
 
         EnumWindowsProc enumerateHandle = (hWnd, lParam) =>
         {
@@ -376,7 +392,7 @@ public partial class NativeMethods
             return true;
         };
 
-        EnumDesktopWindows(IntPtr.Zero, enumerateHandle, 0);
+        EnumDesktopWindows(nint.Zero, enumerateHandle, 0);
 
         return result;
     }
@@ -392,7 +408,7 @@ public partial class NativeMethods
             Scan = 0,
             Flags = IsExtendedKey(keyCode) ? (uint)KeyboardFlag.ExtendedKey : 0,
             Time = 0,
-            ExtraInfo = IntPtr.Zero,
+            ExtraInfo = nint.Zero,
         };
 
         input[1].Type = (uint)InputType.Keyboard;
@@ -402,7 +418,7 @@ public partial class NativeMethods
             Scan = 0,
             Flags = (IsExtendedKey(keyCode) ? (uint)KeyboardFlag.ExtendedKey : 0) | (uint)KeyboardFlag.KeyUp,
             Time = 0,
-            ExtraInfo = IntPtr.Zero,
+            ExtraInfo = nint.Zero,
         };
 
         var result = SendInput(2, input, Marshal.SizeOf(typeof(INPUT)));
@@ -456,81 +472,64 @@ public partial class NativeMethods
     }
 
     [DllImport("kernel32.dll")]
-    internal static extern IntPtr LoadLibrary(string lpFileName);
+    internal static extern nint LoadLibrary(string lpFileName);
 
     [DllImport("kernel32.dll")]
-    internal static extern IntPtr GetProcAddress(IntPtr hModule, string lpProcName);
+    internal static extern nint GetProcAddress(nint hModule, string lpProcName);
 
     [DllImport("kernel32.dll")]
-    internal static extern bool FreeLibrary(IntPtr hLibModule);
+    internal static extern bool FreeLibrary(nint hLibModule);
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     internal static extern int SHFileOperation([In] ref SHFILEOPSTRUCT lpFileOp);
 
     // 外部プロセスのメイン・ウィンドウを起動するためのWin32 API
     [DllImport("user32.dll")]
-    internal static extern bool SetForegroundWindow(IntPtr hWnd);
+    internal static extern bool SetForegroundWindow(nint hWnd);
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    internal static extern bool BringWindowToTop(IntPtr hWnd);
+    internal static extern bool BringWindowToTop(nint hWnd);
 
     [DllImport("user32.dll")]
-    internal static extern IntPtr SetFocus(IntPtr hWnd);
+    internal static extern nint SetFocus(nint hWnd);
 
     [DllImport("user32.dll")]
-    internal static extern IntPtr GetForegroundWindow();
+    internal static extern nint GetForegroundWindow();
 
     [DllImport("user32.dll")]
-    internal static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+    internal static extern bool ShowWindowAsync(nint hWnd, int nCmdShow);
 
     [DllImport("user32.dll")]
-    internal static extern bool IsIconic(IntPtr hWnd);
+    internal static extern bool IsIconic(nint hWnd);
 
     [DllImport("user32.dll")]
-    internal static extern bool IsWindowVisible(IntPtr hWnd);
+    internal static extern bool IsWindowVisible(nint hWnd);
 
-    [DllImport("user32.dll", EntryPoint = "SystemParametersInfo", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SystemParametersInfoGet(uint action, uint param, ref uint vparam, uint init);
-
-    [DllImport("user32.dll", EntryPoint = "SystemParametersInfo", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SystemParametersInfoSet(uint action, uint param, uint vparam, uint init);
-
-    private const uint SPI_GETFOREGROUNDLOCKTIMEOUT = 0x2000;
-    private const uint SPI_SETFOREGROUNDLOCKTIMEOUT = 0x2001;
-    private const uint SPIF_UPDATEINIFILE = 0x01;
-    private const uint SPIF_SENDCHANGE = 0x02;
+    internal delegate bool EnumWindowsProc(nint hWnd, int lParam);
 
     [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
-
-    internal delegate bool EnumWindowsProc(IntPtr hWnd, int lParam);
+    internal static extern bool EnumDesktopWindows(nint hDesktop, EnumWindowsProc ewp, int lParam);
 
     [DllImport("user32.dll")]
-    internal static extern bool EnumDesktopWindows(IntPtr hDesktop, EnumWindowsProc ewp, int lParam);
-
-    [DllImport("user32.dll")]
-    internal static extern uint GetWindowThreadProcessId(IntPtr hWnd, out int lpdwProcessId);
+    internal static extern uint GetWindowThreadProcessId(nint hWnd, out int lpdwProcessId);
 
     [DllImport("kernel32.dll")]
     internal static extern uint GetCurrentThreadId();
 
     [DllImport("user32.dll")]
-    internal static extern uint GetWindowTextLength(IntPtr hWnd);
+    internal static extern uint GetWindowTextLength(nint hWnd);
 
     [DllImport("user32.dll")]
-    internal static extern uint GetWindowText(IntPtr hWnd, StringBuilder lpString, uint nMaxCount);
+    internal static extern uint GetWindowText(nint hWnd, StringBuilder lpString, uint nMaxCount);
 
-    internal static bool IsApplicationWindow(IntPtr hWnd)
+    internal static bool IsApplicationWindow(nint hWnd)
     {
         return (GetWindowLong(hWnd, GWL_EXSTYLE) & 0x40000/*WS_EX_APPWINDOW*/) != 0;
     }
 
     [DllImport("user32.dll", CharSet = CharSet.Auto)]
-    internal static extern bool GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+    internal static extern bool GetClassName(nint hWnd, StringBuilder lpClassName, int nMaxCount);
 
     // キー操作、マウス操作をシミュレート(擬似的に操作する)
     [DllImport("user32.dll", SetLastError = true)]
@@ -544,19 +543,19 @@ public partial class NativeMethods
     internal static extern void GetCursorPos(out NativeCursorPoint pt);
 
     [DllImport("user32.dll")]
-    internal static extern int ScreenToClient(IntPtr hwnd, ref NativeCursorPoint pt);
+    internal static extern int ScreenToClient(nint hwnd, ref NativeCursorPoint pt);
 
     [DllImport("user32.dll")]
-    internal static extern int GetWindowLong(IntPtr hwnd, int index);
+    internal static extern int GetWindowLong(nint hwnd, int index);
 
     [DllImport("user32.dll")]
-    internal static extern int SetWindowLong(IntPtr hwnd, int index, int newStyle);
+    internal static extern int SetWindowLong(nint hwnd, int index, int newStyle);
 
     [DllImport("user32.dll")]
-    internal static extern bool SetWindowPos(IntPtr hwnd, IntPtr hwndInsertAfter, int x, int y, int width, int height, uint flags);
+    internal static extern bool SetWindowPos(nint hwnd, nint hwndInsertAfter, int x, int y, int width, int height, uint flags);
 
     [DllImport("user32.dll")]
-    internal static extern IntPtr SendMessage(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
+    internal static extern nint SendMessage(nint hwnd, uint msg, nint wParam, nint lParam);
 
     // ShowWindowAsync関数のパラメータに渡す定義値
     private const int GWL_EXSTYLE = -20;
@@ -576,21 +575,22 @@ public partial class NativeMethods
 
     private const uint WM_SETICON = 0x0080;
 
-    public static void RemoveIcon(Window window)
-    {
-        // Get this window's handle
-        IntPtr hwnd = new WindowInteropHelper(window).Handle;
+    [DllImport("user32.dll", EntryPoint = "SystemParametersInfo", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SystemParametersInfoGet(uint action, uint param, ref uint vparam, uint init);
 
-        // Change the extended window style to not show a window icon
-        int extendedStyle = GetWindowLong(hwnd, GWL_EXSTYLE);
-        SetWindowLong(hwnd, GWL_EXSTYLE, extendedStyle | WS_EX_DLGMODALFRAME);
+    [DllImport("user32.dll", EntryPoint = "SystemParametersInfo", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SystemParametersInfoSet(uint action, uint param, uint vparam, uint init);
 
-        // Update the window's non-client area to reflect the changes
-        SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+    private const uint SPI_GETFOREGROUNDLOCKTIMEOUT = 0x2000;
+    private const uint SPI_SETFOREGROUNDLOCKTIMEOUT = 0x2001;
+    private const uint SPIF_UPDATEINIFILE = 0x01;
+    private const uint SPIF_SENDCHANGE = 0x02;
 
-        SendMessage(hwnd, WM_SETICON, new IntPtr(1), IntPtr.Zero);
-        SendMessage(hwnd, WM_SETICON, IntPtr.Zero, IntPtr.Zero);
-    }
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
 }
 
 public enum ShowCommands : int
@@ -682,7 +682,7 @@ public enum FOFlags : ushort
 [StructLayout(LayoutKind.Sequential)]
 public struct SHFILEOPSTRUCT
 {
-    public IntPtr hwnd;
+    public nint hwnd;
     public FOFunc wFunc;
     [MarshalAs(UnmanagedType.LPWStr)]
     public string pFrom;
@@ -690,7 +690,7 @@ public struct SHFILEOPSTRUCT
     public string pTo;
     public FOFlags fFlags;
     public bool fAnyOperationsAborted;
-    public IntPtr hNameMappings;
+    public nint hNameMappings;
     [MarshalAs(UnmanagedType.LPWStr)]
     public string lpszProgressTitle;
 }
@@ -739,7 +739,7 @@ internal struct KEYBDINPUT
     public ushort Scan;
     public uint Flags;
     public uint Time;
-    public IntPtr ExtraInfo;
+    public nint ExtraInfo;
 }
 
 internal struct MOUSEINPUT
@@ -749,7 +749,7 @@ internal struct MOUSEINPUT
     public uint MouseData;
     public uint Flags;
     public uint Time;
-    public IntPtr ExtraInfo;
+    public nint ExtraInfo;
 }
 
 #pragma warning restore CS0649

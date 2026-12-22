@@ -106,157 +106,6 @@ public class NotificationMessage : MessageBase
 }
 
 /// <summary>
-/// Represents each node of nested properties expression and takes care of
-/// subscribing/unsubscribing INotifyPropertyChanged.PropertyChanged listeners on it.
-/// </summary>
-internal class PropertyObserverNode
-{
-    private readonly Action action;
-    private INotifyPropertyChanged? inpcObject;
-
-    public PropertyInfo PropertyInfo { get; }
-
-    public PropertyObserverNode? Next { get; set; }
-
-    public PropertyObserverNode(PropertyInfo propertyInfo, Action action)
-    {
-        this.PropertyInfo = propertyInfo ?? throw new ArgumentNullException(nameof(propertyInfo));
-        this.action = () =>
-        {
-            action?.Invoke();
-            if (this.Next == null)
-            {
-                return;
-            }
-
-            this.Next.UnsubscribeListener();
-            this.GenerateNextNode();
-        };
-    }
-
-    public void SubscribeListenerFor(INotifyPropertyChanged inpcObject)
-    {
-        this.inpcObject = inpcObject;
-        this.inpcObject.PropertyChanged += this.OnPropertyChanged;
-
-        if (this.Next != null)
-        {
-            this.GenerateNextNode();
-        }
-    }
-
-    private void GenerateNextNode()
-    {
-        var nextProperty = this.PropertyInfo.GetValue(this.inpcObject);
-        if (nextProperty == null)
-        {
-            return;
-        }
-
-        if (!(nextProperty is INotifyPropertyChanged nextInpcObject))
-        {
-            throw new InvalidOperationException("Trying to subscribe PropertyChanged listener in object that " + $"owns '{this.Next?.PropertyInfo.Name}' property, but the object does not implements INotifyPropertyChanged.");
-        }
-
-        this.Next?.SubscribeListenerFor(nextInpcObject);
-    }
-
-    private void UnsubscribeListener()
-    {
-        if (this.inpcObject != null)
-        {
-            this.inpcObject.PropertyChanged -= this.OnPropertyChanged;
-            this.inpcObject = null;
-        }
-
-        this.Next?.UnsubscribeListener();
-    }
-
-    private void OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        // Invoke action when e.PropertyName == null in order to satisfy:
-        //  - DelegateCommandFixture.GenericDelegateCommandObservingPropertyShouldRaiseOnEmptyPropertyName
-        //  - DelegateCommandFixture.NonGenericDelegateCommandObservingPropertyShouldRaiseOnEmptyPropertyName
-        if (e.PropertyName == this.PropertyInfo.Name || string.IsNullOrEmpty(e.PropertyName))
-        {
-            this.action?.Invoke();
-        }
-    }
-}
-
-/// <summary>
-/// Provide a way to observe property changes of INotifyPropertyChanged objects and invokes a
-/// custom action when the PropertyChanged event is fired.
-/// </summary>
-internal class PropertyObserver
-{
-    private readonly Action action;
-
-    /// <summary>
-    /// Observes a property that implements INotifyPropertyChanged, and automatically calls a custom action on
-    /// property changed notifications. The given expression must be in this form: "() => Prop.NestedProp.PropToObserve".
-    /// </summary>
-    /// <typeparam name="T">Type.</typeparam>
-    /// <param name="propertyExpression">Expression representing property to be observed. Ex.: "() => Prop.NestedProp.PropToObserve".</param>
-    /// <param name="action">Action to be invoked when PropertyChanged event occours.</param>
-    /// <returns>PropertyObserver.</returns>
-    internal static PropertyObserver Observes<T>(Expression<Func<T>> propertyExpression, Action action)
-    {
-        return new PropertyObserver(propertyExpression.Body, action);
-    }
-
-    private PropertyObserver(Expression propertyExpression, Action action)
-    {
-        this.action = action;
-        this.SubscribeListeners(propertyExpression);
-    }
-
-    private void SubscribeListeners(Expression propertyExpression)
-    {
-        var propNameStack = new Stack<PropertyInfo>();
-        while (propertyExpression is MemberExpression temp)
-        { // Gets the root of the property chain.
-            if (temp.Expression is null)
-            {
-                throw new NotSupportedException("Static properties cannot be observed.");
-            }
-
-            propertyExpression = temp.Expression!;
-            if (temp.Member is not PropertyInfo property)
-            {
-                propertyExpression = temp;
-                break;
-            }
-
-            propNameStack.Push(property); // Records the member info as property info
-        }
-
-        if (propNameStack.Count == 0)
-        {
-            throw new NotSupportedException("The expression must end in an instance property.");
-        }
-
-        var propOwnerObject = Expression.Lambda<Func<object?>>(Expression.Convert(propertyExpression, typeof(object))).Compile()();
-
-        var propObserverNodeRoot = new PropertyObserverNode(propNameStack.Pop(), this.action);
-        PropertyObserverNode previousNode = propObserverNodeRoot;
-        foreach (var propName in propNameStack)
-        { // Create a node chain that corresponds to the property chain.
-            var currentNode = new PropertyObserverNode(propName, this.action);
-            previousNode.Next = currentNode;
-            previousNode = currentNode;
-        }
-
-        if (!(propOwnerObject is INotifyPropertyChanged inpcObject))
-        {
-            throw new InvalidOperationException("Trying to subscribe PropertyChanged listener in object that " + $"owns '{propObserverNodeRoot.PropertyInfo.Name}' property, but the object does not implements INotifyPropertyChanged.");
-        }
-
-        propObserverNodeRoot.SubscribeListenerFor(inpcObject);
-    }
-}
-
-/// <summary>
 /// Exposes an active state and notifies listeners when it changes.
 /// </summary>
 public interface IActiveAware
@@ -697,7 +546,7 @@ public abstract class BindableBase : INotifyPropertyChanged
     /// <param name="propertyName">Name of the property used to notify listeners. This
     /// value is optional and can be provided automatically when invoked from compilers
     /// that support <see cref="CallerMemberNameAttribute"/>.</param>
-    protected void RaisePropertyChanged([CallerMemberName]string? propertyName = null)
+    protected void RaisePropertyChanged([CallerMemberName] string? propertyName = null)
     {
         this.OnPropertyChanged(new PropertyChangedEventArgs(propertyName));
     }
@@ -709,5 +558,156 @@ public abstract class BindableBase : INotifyPropertyChanged
     protected virtual void OnPropertyChanged(PropertyChangedEventArgs args)
     {
         this.PropertyChanged?.Invoke(this, args);
+    }
+}
+
+/// <summary>
+/// Represents each node of nested properties expression and takes care of
+/// subscribing/unsubscribing INotifyPropertyChanged.PropertyChanged listeners on it.
+/// </summary>
+internal class PropertyObserverNode
+{
+    private readonly Action action;
+    private INotifyPropertyChanged? inpcObject;
+
+    public PropertyInfo PropertyInfo { get; }
+
+    public PropertyObserverNode? Next { get; set; }
+
+    public PropertyObserverNode(PropertyInfo propertyInfo, Action action)
+    {
+        this.PropertyInfo = propertyInfo ?? throw new ArgumentNullException(nameof(propertyInfo));
+        this.action = () =>
+        {
+            action?.Invoke();
+            if (this.Next == null)
+            {
+                return;
+            }
+
+            this.Next.UnsubscribeListener();
+            this.GenerateNextNode();
+        };
+    }
+
+    public void SubscribeListenerFor(INotifyPropertyChanged inpcObject)
+    {
+        this.inpcObject = inpcObject;
+        this.inpcObject.PropertyChanged += this.OnPropertyChanged;
+
+        if (this.Next != null)
+        {
+            this.GenerateNextNode();
+        }
+    }
+
+    private void GenerateNextNode()
+    {
+        var nextProperty = this.PropertyInfo.GetValue(this.inpcObject);
+        if (nextProperty == null)
+        {
+            return;
+        }
+
+        if (!(nextProperty is INotifyPropertyChanged nextInpcObject))
+        {
+            throw new InvalidOperationException("Trying to subscribe PropertyChanged listener in object that " + $"owns '{this.Next?.PropertyInfo.Name}' property, but the object does not implements INotifyPropertyChanged.");
+        }
+
+        this.Next?.SubscribeListenerFor(nextInpcObject);
+    }
+
+    private void UnsubscribeListener()
+    {
+        if (this.inpcObject != null)
+        {
+            this.inpcObject.PropertyChanged -= this.OnPropertyChanged;
+            this.inpcObject = null;
+        }
+
+        this.Next?.UnsubscribeListener();
+    }
+
+    private void OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        // Invoke action when e.PropertyName == null in order to satisfy:
+        //  - DelegateCommandFixture.GenericDelegateCommandObservingPropertyShouldRaiseOnEmptyPropertyName
+        //  - DelegateCommandFixture.NonGenericDelegateCommandObservingPropertyShouldRaiseOnEmptyPropertyName
+        if (e.PropertyName == this.PropertyInfo.Name || string.IsNullOrEmpty(e.PropertyName))
+        {
+            this.action?.Invoke();
+        }
+    }
+}
+
+/// <summary>
+/// Provide a way to observe property changes of INotifyPropertyChanged objects and invokes a
+/// custom action when the PropertyChanged event is fired.
+/// </summary>
+internal class PropertyObserver
+{
+    private readonly Action action;
+
+    /// <summary>
+    /// Observes a property that implements INotifyPropertyChanged, and automatically calls a custom action on
+    /// property changed notifications. The given expression must be in this form: "() => Prop.NestedProp.PropToObserve".
+    /// </summary>
+    /// <typeparam name="T">Type.</typeparam>
+    /// <param name="propertyExpression">Expression representing property to be observed. Ex.: "() => Prop.NestedProp.PropToObserve".</param>
+    /// <param name="action">Action to be invoked when PropertyChanged event occours.</param>
+    /// <returns>PropertyObserver.</returns>
+    internal static PropertyObserver Observes<T>(Expression<Func<T>> propertyExpression, Action action)
+    {
+        return new PropertyObserver(propertyExpression.Body, action);
+    }
+
+    private PropertyObserver(Expression propertyExpression, Action action)
+    {
+        this.action = action;
+        this.SubscribeListeners(propertyExpression);
+    }
+
+    private void SubscribeListeners(Expression propertyExpression)
+    {
+        var propNameStack = new Stack<PropertyInfo>();
+        while (propertyExpression is MemberExpression temp)
+        { // Gets the root of the property chain.
+            if (temp.Expression is null)
+            {
+                throw new NotSupportedException("Static properties cannot be observed.");
+            }
+
+            propertyExpression = temp.Expression!;
+            if (temp.Member is not PropertyInfo property)
+            {
+                propertyExpression = temp;
+                break;
+            }
+
+            propNameStack.Push(property); // Records the member info as property info
+        }
+
+        if (propNameStack.Count == 0)
+        {
+            throw new NotSupportedException("The expression must end in an instance property.");
+        }
+
+        var propOwnerObject = Expression.Lambda<Func<object?>>(Expression.Convert(propertyExpression, typeof(object))).Compile()();
+
+        var propObserverNodeRoot = new PropertyObserverNode(propNameStack.Pop(), this.action);
+        PropertyObserverNode previousNode = propObserverNodeRoot;
+        foreach (var propName in propNameStack)
+        { // Create a node chain that corresponds to the property chain.
+            var currentNode = new PropertyObserverNode(propName, this.action);
+            previousNode.Next = currentNode;
+            previousNode = currentNode;
+        }
+
+        if (!(propOwnerObject is INotifyPropertyChanged inpcObject))
+        {
+            throw new InvalidOperationException("Trying to subscribe PropertyChanged listener in object that " + $"owns '{propObserverNodeRoot.PropertyInfo.Name}' property, but the object does not implements INotifyPropertyChanged.");
+        }
+
+        propObserverNodeRoot.SubscribeListenerFor(inpcObject);
     }
 }

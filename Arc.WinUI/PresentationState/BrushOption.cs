@@ -31,7 +31,11 @@ public partial class BrushOption : ObservableObject
     [IgnoreMember]
     public SolidColorBrush Brush
     {
-        get => this.brush ??= this.IsColorChanged ? new(ArgbToColor(this.ColorArgb)) : new(ArgbToColor(this.initialColorArgb));
+        get
+        {
+            return this.brush ??= new(ArgbToColor(this.IsColorChanged ? this.ColorArgb : this.initialColorArgb));
+        }
+
         set
         {
             if (!global::System.Collections.Generic.EqualityComparer<SolidColorBrush>.Default.Equals(this.brush, value))
@@ -73,7 +77,7 @@ public partial class BrushOption : ObservableObject
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int ColorToArgb(Color color)
-        => (int)color.A << 24 | (int)color.R << 16 | (int)color.G << 8 | (int)color.B;
+        => ((int)color.A << 24) | ((int)color.R << 16) | ((int)color.G << 8) | (int)color.B;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Color ArgbToColor(int argb)
