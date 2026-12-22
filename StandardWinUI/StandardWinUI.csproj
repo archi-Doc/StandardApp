@@ -14,10 +14,14 @@
     <ApplicationIcon>Resources\App.ico</ApplicationIcon>
     <NoWarn>$(NoWarn);NETSDK1206</NoWarn>
     <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
+    <WindowsPackageType>None</WindowsPackageType><!--The executable can be run directly. It can also be packaged with the Package project.-->
 
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion><!--The version is displayed in the title, so exclude the commit id.-->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <StartupObject>StandardWinUI.EntryPoint</StartupObject>
-    <DefineConstants>DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <!--Bootstrapper options: Show a message if the Windows App Runtime is not installed, and do nothing when running as a package.-->
+    <DefineConstants>$(DefineConstants);MICROSOFT_WINDOWSAPPSDK_BOOTSTRAP_AUTO_INITIALIZE_OPTIONS_ONNOMATCH_SHOWUI;MICROSOFT_WINDOWSAPPSDK_BOOTSTRAP_AUTO_INITIALIZE_OPTIONS_ONPACKAGEIDENTITY_NOOP</DefineConstants>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
@@ -71,6 +75,10 @@
     <EmbeddedResource Include="Resources\Strings\String-en.tinyhand" />
     <EmbeddedResource Include="Resources\Strings\String-ja.tinyhand" />
     <EmbeddedResource Include="Resources\App.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\StandardWinUI (Package)\Images\StoreLogo.png" Link="Images\StoreLogo.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

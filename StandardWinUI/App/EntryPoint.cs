@@ -39,7 +39,7 @@ public static partial class EntryPoint
         {
             PrepareDataDirectory();
             WinRT.ComWrappersSupport.InitializeComWrappers();
-            XamlCheckProcessRequirements(); // If an exception occurs here, run the Package project or set WindowsAppSDKSelfContained to true.
+            XamlCheckProcessRequirements(); // If an exception occurs here, check that WindowsPackageType is None (the Windows App Runtime is required), or set WindowsAppSDKSelfContained to true.
             Application.Start(_ =>
             {
                 UIDispatcherQueue = DispatcherQueue.GetForCurrentThread();
