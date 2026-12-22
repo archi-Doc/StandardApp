@@ -305,16 +305,16 @@ public partial class MessageDialog : Window
     }
 
     [DllImport("User32.dll")]
-    private static extern bool DestroyIcon(IntPtr hIcon);
+    private static extern bool DestroyIcon(nint hIcon);
 
     [DllImport("Shell32.dll")]
-    private static extern IntPtr SHGetStockIconInfo(StockIconId siid, StockIconFlags uFlags, ref StockIconInfo psii);
+    private static extern nint SHGetStockIconInfo(StockIconId siid, StockIconFlags uFlags, ref StockIconInfo psii);
 
     [StructLayoutAttribute(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct StockIconInfo
     {
         public uint cbSize;
-        public IntPtr hIcon;
+        public nint hIcon;
         public int iSysImageIndex;
         public int iIcon;
         [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
@@ -349,9 +349,9 @@ public partial class MessageDialog : Window
         var info = default(StockIconInfo);
         info.cbSize = (uint)Marshal.SizeOf(typeof(StockIconInfo));
 
-        IntPtr result = SHGetStockIconInfo(id, flags, ref info);
+        nint result = SHGetStockIconInfo(id, flags, ref info);
 
-        if (info.hIcon != IntPtr.Zero)
+        if (info.hIcon != nint.Zero)
         {
             bitmapSource = Imaging.CreateBitmapSourceFromHIcon(info.hIcon, Int32Rect.Empty, null);
             DestroyIcon(info.hIcon);

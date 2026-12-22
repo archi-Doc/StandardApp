@@ -111,8 +111,8 @@ public class AppUnit : UnitBase, IUnitPreparable, IUnitExecutable
     /// <summary>
     /// Runs configured commands and coordinates the application lifecycle.
     /// </summary>
-    public class Product : UnitProduct
-    {// Unit class for customizing behaviors.
+    public class Product : UnitProduct // Unit class for customizing behaviors.
+    {
         /// <summary>
         /// Contains the command-line arguments for an application run.
         /// </summary>
@@ -154,22 +154,22 @@ public class AppUnit : UnitBase, IUnitPreparable, IUnitExecutable
             this.appUnit = appUnit;
         }
 
-        public LogWriter? Filter(LogFilterContext param)
+        public LogWriter? Filter(LogFilterContext context)
         {// Log source/Event id/LogLevel -> Filter() -> ILog
-            if (param.LogSourceType == typeof(StandardApp))
+            if (context.LogSourceType == typeof(StandardApp))
             {
                 // return null; // No log
-                if (param.LogLevel == LogLevel.Error)
+                if (context.LogLevel == LogLevel.Error)
                 {
-                    return param.LogService.GetWriter<ConsoleAndFileLogOutput>(LogLevel.Fatal); // Error -> Fatal
+                    return context.LogService.GetWriter<ConsoleAndFileLogOutput>(LogLevel.Fatal); // Error -> Fatal
                 }
-                else if (param.LogLevel == LogLevel.Fatal)
+                else if (context.LogLevel == LogLevel.Fatal)
                 {
-                    return param.LogService.GetWriter<ConsoleAndFileLogOutput>(LogLevel.Error); // Fatal -> Error
+                    return context.LogService.GetWriter<ConsoleAndFileLogOutput>(LogLevel.Error); // Fatal -> Error
                 }
             }
 
-            return param.OriginalWriter;
+            return context.OriginalWriter;
         }
 
         private AppUnit appUnit;

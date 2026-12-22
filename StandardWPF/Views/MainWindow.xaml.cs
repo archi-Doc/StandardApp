@@ -211,7 +211,7 @@ Released under the MIT license
     {
         if (!App.Settings.HasLoadError)
         { // Change the UI before this code. The window will be displayed shortly.
-            IntPtr hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            nint hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
             Arc.WinAPI.NativeMethods.GetMonitorDpi(hwnd, out var dpiX, out var dpiY);
             WINDOWPLACEMENT wp = App.Settings.WindowPlacement.ToWindowPlacementWithPhysicalPosition(dpiX, dpiY);
             wp.length = System.Runtime.InteropServices.Marshal.SizeOf(typeof(WINDOWPLACEMENT));
@@ -242,7 +242,7 @@ Released under the MIT license
         }
 
         // Exit1 (Window is still visible)
-        IntPtr hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        nint hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
         if (Arc.WinAPI.NativeMethods.GetWindowPlacement(hwnd, out var wp))
         {
             Arc.WinAPI.NativeMethods.GetMonitorDpi(hwnd, out var dpiX, out var dpiY);

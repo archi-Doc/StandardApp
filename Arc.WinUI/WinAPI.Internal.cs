@@ -67,50 +67,50 @@ internal partial class WinAPI
     }
 
     [DllImport("user32.dll")]
-    public static extern bool SetWindowPlacement(IntPtr hWnd, [In] ref NativeWindowPlacement lpwndpl);
+    public static extern bool SetWindowPlacement(nint hWnd, [In] ref NativeWindowPlacement lpwndpl);
 
-    public static bool GetWindowPlacement(IntPtr hWnd, out NativeWindowPlacement lpwndpl)
+    public static bool GetWindowPlacement(nint hWnd, out NativeWindowPlacement lpwndpl)
     {
         lpwndpl = new NativeWindowPlacement { length = Marshal.SizeOf<NativeWindowPlacement>() };
         return GetWindowPlacementNative(hWnd, ref lpwndpl);
     }
 
     [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
-    public static extern IntPtr LoadImage(IntPtr hInst, string lpszName, ImageType uType, int cxDesired, int cyDesired, uint fuLoad);
+    public static extern nint LoadImage(nint hInst, string lpszName, ImageType uType, int cxDesired, int cyDesired, uint fuLoad);
 
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-    public static extern IntPtr GetModuleHandle(IntPtr lpModuleName);
+    public static extern nint GetModuleHandle(nint lpModuleName);
 
     [DllImport("shell32.dll")]
-    internal static extern IntPtr ILCombine(IntPtr pidl1, IntPtr pidl2);
+    internal static extern nint ILCombine(nint pidl1, nint pidl2);
 
     [DllImport("shell32.dll")]
-    internal static extern void ILFree(IntPtr pidl);
+    internal static extern void ILFree(nint pidl);
 
     [DllImport("shell32.dll")]
-    internal static extern uint SHGetNameFromIDList(IntPtr pidl, SIGDN sigdnName, [Out, MarshalAs(UnmanagedType.LPWStr)] out string str);
+    internal static extern uint SHGetNameFromIDList(nint pidl, SIGDN sigdnName, [Out, MarshalAs(UnmanagedType.LPWStr)] out string str);
 
     [DllImport("shell32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    internal static extern bool SHGetPathFromIDListW(IntPtr pidl, [MarshalAs(UnmanagedType.LPTStr)] StringBuilder pszPath);
+    internal static extern bool SHGetPathFromIDListW(nint pidl, [MarshalAs(UnmanagedType.LPTStr)] StringBuilder pszPath);
 
     [DllImport("kernel32.dll")]
     internal static extern EXECUTION_STATE SetThreadExecutionState(EXECUTION_STATE esFlags);
 
     [DllImport("kernel32.dll", SetLastError = true)]
-    internal static extern IntPtr GetCurrentProcess();
+    internal static extern nint GetCurrentProcess();
 
     [DllImport("advapi32.dll", SetLastError = true)]
-    internal static extern bool OpenProcessToken(IntPtr processHandle, uint desiredAccess, out IntPtr tokenHandle);
+    internal static extern bool OpenProcessToken(nint processHandle, uint desiredAccess, out nint tokenHandle);
 
     [DllImport("kernel32.dll", SetLastError = true)]
-    internal static extern bool CloseHandle(IntPtr hObject);
+    internal static extern bool CloseHandle(nint hObject);
 
     [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Auto)]
     internal static extern bool LookupPrivilegeValue(string? lpSystemName, string lpName, out long lpLuid);
 
     [DllImport("advapi32.dll", SetLastError = true)]
-    internal static extern bool AdjustTokenPrivileges(IntPtr tokenHandle, bool disableAllPrivileges, ref TOKEN_PRIVILEGES newState, int bufferLength, IntPtr previousState, IntPtr returnLength);
+    internal static extern bool AdjustTokenPrivileges(nint tokenHandle, bool disableAllPrivileges, ref TOKEN_PRIVILEGES newState, int bufferLength, nint previousState, nint returnLength);
 
     [DllImport("user32.dll", SetLastError = true)]
     internal static extern bool ExitWindowsEx(ExitWindows uFlags, int dwReason);
@@ -118,16 +118,16 @@ internal partial class WinAPI
     /// <summary>
     /// Brings the window into the foreground and activates the window.
     /// </summary>
-    internal static void ActivateWindow(IntPtr hWnd)
+    internal static void ActivateWindow(nint hWnd)
     {
-        if (hWnd == IntPtr.Zero)
+        if (hWnd == nint.Zero)
         {
             return;
         }
 
         if (!IsWindowVisible(hWnd))
         {
-            SendMessage(hWnd, 0x0018 /*WM_SHOWWINDOW*/, IntPtr.Zero, new IntPtr(3 /*SW_PARENTOPENING*/));
+            SendMessage(hWnd, 0x0018 /*WM_SHOWWINDOW*/, nint.Zero, (nint)3 /*SW_PARENTOPENING*/);
             ShowWindowAsync(hWnd, (int)ShowCommand.SHOW);
         }
 
@@ -139,16 +139,16 @@ internal partial class WinAPI
         SetForegroundWindow(hWnd);
     }
 
-    internal static void ActivateWindowForce(IntPtr hWnd)
+    internal static void ActivateWindowForce(nint hWnd)
     {
-        if (hWnd == IntPtr.Zero)
+        if (hWnd == nint.Zero)
         {
             return;
         }
 
         if (!IsWindowVisible(hWnd))
         {
-            SendMessage(hWnd, 0x0018 /*WM_SHOWWINDOW*/, IntPtr.Zero, new IntPtr(3 /*SW_PARENTOPENING*/));
+            SendMessage(hWnd, 0x0018 /*WM_SHOWWINDOW*/, nint.Zero, (nint)3 /*SW_PARENTOPENING*/);
             ShowWindowAsync(hWnd, (int)ShowCommand.SHOW);
         }
 
@@ -158,7 +158,7 @@ internal partial class WinAPI
         }
 
         // Get a window handle of the foreground window.
-        IntPtr forehWnd = GetForegroundWindow();
+        nint forehWnd = GetForegroundWindow();
         if (forehWnd == hWnd)
         {
             return;
@@ -175,7 +175,7 @@ internal partial class WinAPI
         }
 
         SetForegroundWindow(hWnd);
-        SetWindowPos(hWnd, (IntPtr)HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW | SWP_ASYNCWINDOWPOS);
+        SetWindowPos(hWnd, (nint)HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW | SWP_ASYNCWINDOWPOS);
         BringWindowToTop(hWnd);
         ShowWindowAsync(hWnd, (int)ShowCommand.SHOW);
         SetFocus(hWnd);
@@ -188,22 +188,22 @@ internal partial class WinAPI
     }
 
     [DllImport("shell32.dll")]
-    internal static extern IntPtr ShellExecute(IntPtr hwnd, string lpOperation, string lpFile, string lpParameters, string lpDirectory, ShowCommand nShowCmd);
+    internal static extern nint ShellExecute(nint hwnd, string lpOperation, string lpFile, string lpParameters, string lpDirectory, ShowCommand nShowCmd);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    internal static extern IntPtr MonitorFromWindow(IntPtr hwnd, MonitorDefaultTo dwFlags);
+    internal static extern nint MonitorFromWindow(nint hwnd, MonitorDefaultTo dwFlags);
 
     [DllImport("SHCore.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
-    internal static extern void GetDpiForMonitor(IntPtr hmonitor, MonitorDpiType dpiType, ref uint dpiX, ref uint dpiY);
+    internal static extern void GetDpiForMonitor(nint hmonitor, MonitorDpiType dpiType, ref uint dpiX, ref uint dpiY);
 
     [DllImport("User32.dll", CharSet = CharSet.Auto)]
-    internal static extern bool GetMonitorInfo(IntPtr hmonitor, [In, Out] MONITORINFOEX info);
+    internal static extern bool GetMonitorInfo(nint hmonitor, [In, Out] MONITORINFOEX info);
 
     /// <summary>
     /// Get the dots per inch (dpi) of a display.
     /// </summary>
     /// <returns>True if the correct dpi value is obtained.</returns>
-    internal static bool GetMonitorDpi(IntPtr hwnd, out double dpiX, out double dpiY)
+    internal static bool GetMonitorDpi(nint hwnd, out double dpiX, out double dpiY)
     {
         try
         {
@@ -247,9 +247,9 @@ internal partial class WinAPI
         return null;
     }
 
-    internal static IntPtr GetWindowHandle(int pid, string title)
+    internal static nint GetWindowHandle(int pid, string title)
     {
-        var result = IntPtr.Zero;
+        var result = nint.Zero;
 
         EnumWindowsProc enumerateHandle = (hWnd, lParam) =>
         {
@@ -280,35 +280,72 @@ internal partial class WinAPI
             return true;
         };
 
-        EnumDesktopWindows(IntPtr.Zero, enumerateHandle, 0);
+        EnumDesktopWindows(nint.Zero, enumerateHandle, 0);
 
         return result;
     }
 
     [DllImport("user32.dll")]
-    internal static extern IntPtr GetActiveWindow();
+    internal static extern nint GetActiveWindow();
 
     [DllImport("user32.dll")]
-    internal static extern bool SetForegroundWindow(IntPtr hWnd);
+    internal static extern bool SetForegroundWindow(nint hWnd);
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    internal static extern bool BringWindowToTop(IntPtr hWnd);
+    internal static extern bool BringWindowToTop(nint hWnd);
 
     [DllImport("user32.dll")]
-    internal static extern IntPtr SetFocus(IntPtr hWnd);
+    internal static extern nint SetFocus(nint hWnd);
 
     [DllImport("user32.dll")]
-    internal static extern IntPtr GetForegroundWindow();
+    internal static extern nint GetForegroundWindow();
 
     [DllImport("user32.dll")]
-    internal static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+    internal static extern bool ShowWindowAsync(nint hWnd, int nCmdShow);
 
     [DllImport("user32.dll")]
-    internal static extern bool IsIconic(IntPtr hWnd);
+    internal static extern bool IsIconic(nint hWnd);
 
     [DllImport("user32.dll")]
-    internal static extern bool IsWindowVisible(IntPtr hWnd);
+    internal static extern bool IsWindowVisible(nint hWnd);
+
+    internal delegate bool EnumWindowsProc(nint hWnd, int lParam);
+
+    [DllImport("user32.dll")]
+    internal static extern bool EnumDesktopWindows(nint hDesktop, EnumWindowsProc ewp, int lParam);
+
+    [DllImport("user32.dll")]
+    internal static extern uint GetWindowThreadProcessId(nint hWnd, out int lpdwProcessId);
+
+    [DllImport("kernel32.dll")]
+    internal static extern uint GetCurrentThreadId();
+
+    [DllImport("user32.dll")]
+    internal static extern uint GetWindowTextLength(nint hWnd);
+
+    [DllImport("user32.dll")]
+    internal static extern uint GetWindowText(nint hWnd, StringBuilder lpString, uint nMaxCount);
+
+    internal static bool IsApplicationWindow(nint hWnd)
+    {
+        return (GetWindowLong(hWnd, GWL_EXSTYLE) & 0x40000/*WS_EX_APPWINDOW*/) != 0;
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    internal static extern bool GetClassName(nint hWnd, StringBuilder lpClassName, int nMaxCount);
+
+    [DllImport("user32.dll")]
+    internal static extern int GetWindowLong(nint hwnd, int index);
+
+    [DllImport("user32.dll")]
+    internal static extern int SetWindowLong(nint hwnd, int index, int newStyle);
+
+    [DllImport("user32.dll")]
+    internal static extern bool SetWindowPos(nint hwnd, nint hwndInsertAfter, int x, int y, int width, int height, uint flags);
+
+    [DllImport("user32.dll")]
+    internal static extern nint SendMessage(nint hwnd, uint msg, nint wParam, nint lParam);
 
     [DllImport("user32.dll", EntryPoint = "SystemParametersInfo", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -325,46 +362,9 @@ internal partial class WinAPI
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
 
-    internal delegate bool EnumWindowsProc(IntPtr hWnd, int lParam);
-
-    [DllImport("user32.dll")]
-    internal static extern bool EnumDesktopWindows(IntPtr hDesktop, EnumWindowsProc ewp, int lParam);
-
-    [DllImport("user32.dll")]
-    internal static extern uint GetWindowThreadProcessId(IntPtr hWnd, out int lpdwProcessId);
-
-    [DllImport("kernel32.dll")]
-    internal static extern uint GetCurrentThreadId();
-
-    [DllImport("user32.dll")]
-    internal static extern uint GetWindowTextLength(IntPtr hWnd);
-
-    [DllImport("user32.dll")]
-    internal static extern uint GetWindowText(IntPtr hWnd, StringBuilder lpString, uint nMaxCount);
-
-    internal static bool IsApplicationWindow(IntPtr hWnd)
-    {
-        return (GetWindowLong(hWnd, GWL_EXSTYLE) & 0x40000/*WS_EX_APPWINDOW*/) != 0;
-    }
-
-    [DllImport("user32.dll", CharSet = CharSet.Auto)]
-    internal static extern bool GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
-
-    [DllImport("user32.dll")]
-    internal static extern int GetWindowLong(IntPtr hwnd, int index);
-
-    [DllImport("user32.dll")]
-    internal static extern int SetWindowLong(IntPtr hwnd, int index, int newStyle);
-
-    [DllImport("user32.dll")]
-    internal static extern bool SetWindowPos(IntPtr hwnd, IntPtr hwndInsertAfter, int x, int y, int width, int height, uint flags);
-
-    [DllImport("user32.dll")]
-    internal static extern IntPtr SendMessage(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
-
     [DllImport("user32.dll", EntryPoint = "GetWindowPlacement", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetWindowPlacementNative(IntPtr hWnd, ref NativeWindowPlacement lpwndpl);
+    private static extern bool GetWindowPlacementNative(nint hWnd, ref NativeWindowPlacement lpwndpl);
 }
 
 internal enum ProcessDpiAwareness
@@ -447,7 +447,7 @@ internal struct KEYBDINPUT
     public ushort Scan;
     public uint Flags;
     public uint Time;
-    public IntPtr ExtraInfo;
+    public nint ExtraInfo;
 }
 
 internal struct MOUSEINPUT
@@ -457,7 +457,7 @@ internal struct MOUSEINPUT
     public uint MouseData;
     public uint Flags;
     public uint Time;
-    public IntPtr ExtraInfo;
+    public nint ExtraInfo;
 }
 
 internal enum InputType : uint

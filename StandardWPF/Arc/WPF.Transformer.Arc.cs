@@ -31,8 +31,6 @@ public class Transformer
 
     public static Transformer Instance { get; } = new Transformer();
 
-    private static Exception ThrowInvalidUIDispatcher() => new InvalidOperationException("Set valid UIDispatcher.");
-
     public double ScaleX { get; set; } = 1.0;
 
     public double ScaleY { get; set; } = 1.0;
@@ -228,6 +226,8 @@ public class Transformer
             }
         }
     }
+
+    private static Exception ThrowInvalidUIDispatcher() => new InvalidOperationException("Set valid UIDispatcher.");
 
     private TransformerObject? SearchTransformObject(Window window)
     { // lock (this.objectList) required.

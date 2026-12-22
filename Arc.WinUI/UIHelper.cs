@@ -83,7 +83,7 @@ public static class UIHelper
             //    handle = Arc.Internal.WinAPI.GetWindowHandle(prevProcess.Id, title); // Get handle.
             // }
 
-            if (handle != IntPtr.Zero)
+            if (handle != nint.Zero)
             {
                 Arc.Internal.WinAPI.ActivateWindow(handle);
             }

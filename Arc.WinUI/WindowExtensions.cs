@@ -122,7 +122,7 @@ public static class WindowExtensions
                 return;
             }
 
-            var moduleHandle = Arc.Internal.WinAPI.GetModuleHandle(new IntPtr(0));
+            var moduleHandle = Arc.Internal.WinAPI.GetModuleHandle((nint)0);
             var iconHandle = Arc.Internal.WinAPI.LoadImage(moduleHandle, "#32512", WinAPI.ImageType.Icon, 16, 16, 0); // ApplicationIcon
             var iconId = Microsoft.UI.Win32Interop.GetIconIdFromIcon(iconHandle);
 
@@ -147,10 +147,10 @@ public static class WindowExtensions
         WinAPI.SetWindowLong(hwnd, WinAPI.GWL_EXSTYLE, extendedStyle | WinAPI.WS_EX_DLGMODALFRAME);
 
         // Update the window's non-client area to reflect the changes
-        WinAPI.SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, WinAPI.SWP_NOMOVE | WinAPI.SWP_NOSIZE | WinAPI.SWP_NOZORDER | WinAPI.SWP_FRAMECHANGED);
+        WinAPI.SetWindowPos(hwnd, nint.Zero, 0, 0, 0, 0, WinAPI.SWP_NOMOVE | WinAPI.SWP_NOSIZE | WinAPI.SWP_NOZORDER | WinAPI.SWP_FRAMECHANGED);
 
-        WinAPI.SendMessage(hwnd, WinAPI.WM_SETICON, new IntPtr(1), IntPtr.Zero);
-        WinAPI.SendMessage(hwnd, WinAPI.WM_SETICON, IntPtr.Zero, IntPtr.Zero);
+        WinAPI.SendMessage(hwnd, WinAPI.WM_SETICON, (nint)1, nint.Zero);
+        WinAPI.SendMessage(hwnd, WinAPI.WM_SETICON, nint.Zero, nint.Zero);
     }
 
     private static async Task<RadioResult<ContentDialogResult>> ShowMessageDialogCoreAsync(Window window, string title, string content, string primaryButtonText, string? cancelButtonText, string? secondaryButtonText, CancellationToken cancellationToken)
